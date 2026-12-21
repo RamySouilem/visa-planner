@@ -3,11 +3,16 @@
 Terraform for the AWS deployment. This folder is a skeleton: it pins Terraform and the AWS
 provider and creates no resources, so it costs nothing yet.
 
-Planned in milestone M6 (each paid service is agreed before it is added):
+Planned in milestone M6. The target is 0 EUR a month, so only AWS always-free offers are used:
 
-- S3 remote state with native locking
+- An AWS Budgets alarm at 0.01 USD of actual spend (credits excluded), created first
 - IAM role for GitHub Actions through OIDC, so the repository never holds AWS keys
-- Container registry, the API and the watcher on ECS Fargate, PostgreSQL on RDS, Redis
+- The API and the watcher as Lambda functions (zip packages, no VPC, function URL instead of
+  API Gateway), SQS for jobs, EventBridge Scheduler for the daily run
+- PostgreSQL on Neon's free plan, outside AWS
+
+Not used because they bill monthly: RDS, ElastiCache, ECS/Fargate, ECR, NAT gateways, load
+balancers, public IPv4 addresses. `apply` runs only from a manually triggered workflow.
 
 CI runs `terraform fmt -check` and `terraform validate` on every pull request.
 

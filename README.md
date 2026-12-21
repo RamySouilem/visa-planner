@@ -15,22 +15,22 @@ flowchart LR
     src["Official German sources<br/>Federal Gazette, gesetze-im-internet.de,<br/>BMF, Destatis"]
     gha["GitHub Actions<br/>CI, deploy via OIDC"]
     issues["GitHub Issues<br/>change alerts"]
+    db[("PostgreSQL (Neon free plan)<br/>thresholds with sources<br/>and valid-from dates")]
 
-    subgraph aws["AWS (Terraform)"]
-        api["NestJS API<br/>rules engine, net pay"]
-        db[("PostgreSQL<br/>thresholds with sources<br/>and valid-from dates")]
-        queue["BullMQ on Redis"]
-        worker["Python watcher<br/>fetch, snapshot, diff"]
-        s3[("S3<br/>raw snapshots")]
+    subgraph aws["AWS always-free tier (Terraform)"]
+        api["NestJS API<br/>Lambda, function URL"]
+        queue["SQS<br/>(BullMQ on Redis locally)"]
+        sched["EventBridge Scheduler<br/>daily"]
+        worker["Python watcher<br/>Lambda: fetch, snapshot, diff"]
     end
 
     ext -- HTTPS JSON --> api
     api --> db
     api -- enqueue --> queue
+    sched --> queue
     queue --> worker
-    worker -- fetch on schedule --> src
+    worker -- fetch --> src
     worker --> db
-    worker --> s3
     worker -- open issue --> issues
     gha -- deploy --> aws
 ```
@@ -38,6 +38,9 @@ flowchart LR
 - **The API owns all logic and data.** The extension is a thin client.
 - **Numbers are data, rules are code.** Every threshold is a database row with its source URL, legal
   basis and valid-from date; the rules engine is a tested TypeScript module that reads them.
+- **It costs nothing to run.** Locally everything runs in docker compose. The optional cloud demo
+  uses only AWS always-free offers (Lambda, SQS, EventBridge Scheduler) and Neon's free Postgres,
+  with a budget alarm at 0.01 USD. No containers, managed databases, NAT gateways or load balancers.
 - **The watcher never changes a number by itself.** It detects that an official page changed and
   opens an issue; a person reviews the change and adds the new row.
 
@@ -82,8 +85,8 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [ ] M3 Net pay (BMF wage tax algorithm) and rent per city
 - [ ] M4 Extension badge on LinkedIn and StepStone
 - [ ] M5 Python watcher with change alerts
-- [ ] M6 AWS deployment with Terraform and GitHub OIDC
-- [ ] M7 Screenshots, demo and store listing
+- [ ] M6 Free-tier AWS deployment with Terraform, GitHub OIDC and a 0.01 USD budget alarm
+- [ ] M7 Screenshots, demo and extension zip on GitHub Releases
 
 Later: more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
 
