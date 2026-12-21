@@ -1,0 +1,97 @@
+# Visa Planner
+
+A visa and relocation planner for non-EU developers moving to Europe. Open a job ad on LinkedIn or
+StepStone and a browser badge tells you whether the job qualifies for an EU Blue Card or a German
+work permit, what you would take home each month after tax, and what rent costs in that city.
+Every rule and threshold links to the official source it comes from.
+
+**Status:** V1 in progress, Germany only. This is the project skeleton (milestone M0).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    ext["Chrome extension<br/>React + TypeScript, Manifest V3"]
+    src["Official German sources<br/>Federal Gazette, gesetze-im-internet.de,<br/>BMF, Destatis"]
+    gha["GitHub Actions<br/>CI, deploy via OIDC"]
+    issues["GitHub Issues<br/>change alerts"]
+
+    subgraph aws["AWS (Terraform)"]
+        api["NestJS API<br/>rules engine, net pay"]
+        db[("PostgreSQL<br/>thresholds with sources<br/>and valid-from dates")]
+        queue["BullMQ on Redis"]
+        worker["Python watcher<br/>fetch, snapshot, diff"]
+        s3[("S3<br/>raw snapshots")]
+    end
+
+    ext -- HTTPS JSON --> api
+    api --> db
+    api -- enqueue --> queue
+    queue --> worker
+    worker -- fetch on schedule --> src
+    worker --> db
+    worker --> s3
+    worker -- open issue --> issues
+    gha -- deploy --> aws
+```
+
+- **The API owns all logic and data.** The extension is a thin client.
+- **Numbers are data, rules are code.** Every threshold is a database row with its source URL, legal
+  basis and valid-from date; the rules engine is a tested TypeScript module that reads them.
+- **The watcher never changes a number by itself.** It detects that an official page changed and
+  opens an issue; a person reviews the change and adds the new row.
+
+## Repository layout
+
+| Path | What | Stack |
+| --- | --- | --- |
+| `apps/extension` | Browser extension: badge on job pages, popup | React, TypeScript, Vite, Manifest V3 |
+| `apps/api` | REST API: eligibility, net pay, sources | NestJS, TypeScript, Vitest |
+| `workers` | Source watcher and future parsers | Python 3.13, uv, ruff, pytest |
+| `infra` | AWS infrastructure | Terraform |
+| `docs` | Data sources and design notes | Markdown |
+
+## Getting started
+
+Requirements: Node.js 22, pnpm 10 (`corepack enable`), Python 3.13 with [uv](https://docs.astral.sh/uv/),
+Docker, and Terraform 1.9 or later for `infra`.
+
+```bash
+cp .env.example .env
+docker compose up -d          # PostgreSQL and Redis
+pnpm install
+pnpm test                     # API and extension tests
+pnpm --filter @visa-planner/api start:dev
+
+cd workers && uv sync && uv run pytest
+```
+
+Load the extension: run `pnpm --filter @visa-planner/extension build`, open `chrome://extensions`,
+enable developer mode and choose **Load unpacked** with `apps/extension/dist`.
+
+## Data sources
+
+Every number used by the app comes from an official German source and is stored with its
+valid-from date. See [docs/data-sources.md](docs/data-sources.md).
+
+## Roadmap (V1, Germany)
+
+- [x] M0 Monorepo skeleton and CI
+- [ ] M1 Data model, migrations and sourced seed data
+- [ ] M2 Rules engine: Blue Card, skilled worker, IT specialist route
+- [ ] M3 Net pay (BMF wage tax algorithm) and rent per city
+- [ ] M4 Extension badge on LinkedIn and StepStone
+- [ ] M5 Python watcher with change alerts
+- [ ] M6 AWS deployment with Terraform and GitHub OIDC
+- [ ] M7 Screenshots, demo and store listing
+
+Later: more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
+
+## Screenshots
+
+Coming with milestone M4.
+
+## Disclaimer
+
+This tool gives an estimate to help you plan. It is not legal or tax advice; the immigration
+authority and the Federal Employment Agency make the decision.

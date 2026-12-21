@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Visa Planner",
+  "description": "Blue Card and work permit eligibility, net pay and rent for German job ads.",
+  "version": "0.1.0",
+  "action": {
+    "default_title": "Visa Planner",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.linkedin.com/jobs/*",
+        "https://www.stepstone.de/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
