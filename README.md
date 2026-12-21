@@ -49,7 +49,7 @@ flowchart LR
 | Path | What | Stack |
 | --- | --- | --- |
 | `apps/extension` | Browser extension: badge on job pages, popup | React, TypeScript, Vite, Manifest V3 |
-| `apps/api` | REST API: eligibility, net pay, sources | NestJS, TypeScript, Vitest |
+| `apps/api` | REST API: eligibility, net pay, sources | NestJS, Prisma, PostgreSQL, Vitest |
 | `workers` | Source watcher and future parsers | Python 3.13, uv, ruff, pytest |
 | `infra` | AWS infrastructure | Terraform |
 | `docs` | Data sources and design notes | Markdown |
@@ -62,8 +62,11 @@ Docker, and Terraform 1.9 or later for `infra`.
 ```bash
 cp .env.example .env
 docker compose up -d          # PostgreSQL and Redis
-pnpm install
-pnpm test                     # API and extension tests
+pnpm install                  # also generates the Prisma client
+pnpm --filter @visa-planner/api db:deploy   # apply migrations
+pnpm --filter @visa-planner/api db:seed     # load the sourced 2026 thresholds
+pnpm test                     # unit tests (API and extension)
+pnpm --filter @visa-planner/api test:e2e    # API tests against the local database
 pnpm --filter @visa-planner/api start:dev
 
 cd workers && uv sync && uv run pytest
@@ -71,6 +74,14 @@ cd workers && uv sync && uv run pytest
 
 Load the extension: run `pnpm --filter @visa-planner/extension build`, open `chrome://extensions`,
 enable developer mode and choose **Load unpacked** with `apps/extension/dist`.
+
+## API
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /health` | Liveness check |
+| `GET /v1/sources` | Official sources the app cites |
+| `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 
 ## Data sources
 
