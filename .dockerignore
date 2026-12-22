@@ -1,0 +1,11 @@
+# Context for apps/api/Dockerfile, which builds from the repo root.
+**/node_modules/
+**/dist/
+**/.venv/
+apps/api/src/generated/
+apps/extension/
+workers/
+infra/
+docs/
+.git/
+.env
