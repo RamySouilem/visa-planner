@@ -5,7 +5,7 @@ StepStone and a browser badge tells you whether the job qualifies for an EU Blue
 work permit, what you would take home each month after tax, and what rent costs in that city.
 Every rule and threshold links to the official source it comes from.
 
-**Status:** V1 done, Germany only. Runs locally.
+**Status:** V1 done for Germany ([extension 0.2.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.2.0)). Runs locally.
 
 ## Architecture
 
@@ -152,3 +152,7 @@ routes and the official sources:
 
 This tool gives an estimate to help you plan. It is not legal or tax advice; the immigration
 authority and the Federal Employment Agency make the decision.
+
+## License
+
+[MIT](LICENSE)
