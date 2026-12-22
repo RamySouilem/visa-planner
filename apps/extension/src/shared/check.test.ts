@@ -1,0 +1,56 @@
+import { runCheck } from './check';
+import { DEFAULT_PROFILE, bestStatus, type RouteResult } from './types';
+
+const job = {
+  title: 'Senior Backend Engineer',
+  location: 'München',
+  salary: { annualMinEur: 62_000, annualMaxEur: 78_000, period: 'year' as const },
+  extractedFrom: 'json-ld' as const,
+};
+
+function fakeFetch() {
+  const calls: { url: string; body?: unknown }[] = [];
+  const fn = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    return new Response(JSON.stringify({ routes: [], ok: true }), { status: 200 });
+  }) as unknown as typeof fetch;
+  return { fn, calls };
+}
+
+describe('runCheck', () => {
+  it('sends the lower salary, the guessed ISCO code and the profile to the API', async () => {
+    const { fn, calls } = fakeFetch();
+    const result = await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, fn);
+
+    expect(result).toMatchObject({ ok: true, salaryUsedEur: 62_000, isco: { code: '2512' } });
+    const eligibility = calls.find((c) => c.url.endsWith('/v1/eligibility'));
+    expect(eligibility?.body).toMatchObject({ annualSalaryEur: 62_000, qualification: 'degree', isco08Code: '2512', age: 30 });
+    expect(calls.map((c) => c.url)).toContain('http://localhost:3000/v1/rent?location=M%C3%BCnchen');
+  });
+
+  it('only fetches rent when the ad has no salary', async () => {
+    const { fn, calls } = fakeFetch();
+    const result = await runCheck({ type: 'visa-planner/check', job: { ...job, salary: null } }, DEFAULT_PROFILE, fn);
+    expect(result).toMatchObject({ ok: true, salaryUsedEur: null, eligibility: null });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('uses a salary typed by the user', async () => {
+    const { fn, calls } = fakeFetch();
+    await runCheck({ type: 'visa-planner/check', job: { ...job, salary: null }, salaryOverrideEur: 51_000 }, DEFAULT_PROFILE, fn);
+    expect(calls.find((c) => c.url.endsWith('/v1/net-pay'))?.body).toMatchObject({ annualSalaryEur: 51_000 });
+  });
+
+  it('reports API errors', async () => {
+    const failing = (async () => new Response('nope', { status: 500 })) as unknown as typeof fetch;
+    expect(await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, failing)).toMatchObject({ ok: false });
+  });
+});
+
+describe('bestStatus', () => {
+  const route = (status: RouteResult['status']) => ({ status }) as RouteResult;
+  it('prefers the most favourable route', () => {
+    expect(bestStatus([route('NOT_ELIGIBLE'), route('LIKELY'), route('UNKNOWN')])).toBe('LIKELY');
+    expect(bestStatus([])).toBeNull();
+  });
+});
