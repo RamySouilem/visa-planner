@@ -1,3 +1,4 @@
+import { ResponseCache } from './cache';
 import { guessIsco } from './isco';
 import type { CheckRequest, CheckResponse, EligibilityResponse, NetPayResponse, Profile, RentResponse } from './types';
 
@@ -6,8 +7,19 @@ type Fetch = typeof fetch;
 /** How long one API call may take before the badge shows an error instead of loading forever. */
 export const REQUEST_TIMEOUT_MS = 10_000;
 
-/** GET without a body, POST with one. */
-async function json<T>(fetchFn: Fetch, url: string, body?: unknown): Promise<T> {
+/** Answers shared by every check in this service worker. */
+export const apiCache = new ResponseCache();
+
+/**
+ * GET without a body, POST with one. Answers are cached by URL, body and UTC date, because the
+ * thresholds in force change at midnight UTC (for example on 1 January).
+ */
+function json<T>(fetchFn: Fetch, cache: ResponseCache, url: string, body?: unknown): Promise<T> {
+  const key = `${new Date().toISOString().slice(0, 10)} ${url} ${body === undefined ? '' : JSON.stringify(body)}`;
+  return cache.get(key, () => fetchJson<T>(fetchFn, url, body));
+}
+
+async function fetchJson<T>(fetchFn: Fetch, url: string, body?: unknown): Promise<T> {
   const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const init: RequestInit =
     body === undefined
@@ -21,14 +33,19 @@ async function json<T>(fetchFn: Fetch, url: string, body?: unknown): Promise<T> 
 }
 
 /** Calls the API for one job ad. Runs in the background service worker. */
-export async function runCheck(request: CheckRequest, profile: Profile, fetchFn: Fetch = fetch): Promise<CheckResponse> {
+export async function runCheck(
+  request: CheckRequest,
+  profile: Profile,
+  fetchFn: Fetch = fetch,
+  cache: ResponseCache = apiCache,
+): Promise<CheckResponse> {
   const base = profile.apiBaseUrl.replace(/\/+$/, '');
   const isco = guessIsco(request.job.title);
   const salary = request.salaryOverrideEur ?? request.job.salary?.annualMinEur ?? null;
 
   try {
     const rentPromise = request.job.location
-      ? json<RentResponse>(fetchFn, `${base}/v1/rent?location=${encodeURIComponent(request.job.location)}`)
+      ? json<RentResponse>(fetchFn, cache, `${base}/v1/rent?location=${encodeURIComponent(request.job.location)}`)
       : Promise.resolve(null);
 
     if (salary === null) {
@@ -37,7 +54,7 @@ export async function runCheck(request: CheckRequest, profile: Profile, fetchFn:
 
     const annualSalaryEur = Math.round(salary * 100) / 100;
     const [eligibility, netPay, rent] = await Promise.all([
-      json<EligibilityResponse>(fetchFn, `${base}/v1/eligibility`, {
+      json<EligibilityResponse>(fetchFn, cache, `${base}/v1/eligibility`, {
         annualSalaryEur,
         qualification: profile.qualification,
         ...(isco ? { isco08Code: isco.code } : {}),
@@ -46,7 +63,7 @@ export async function runCheck(request: CheckRequest, profile: Profile, fetchFn:
         itExperienceYearsInLastSeven: profile.itExperienceYearsInLastSeven,
         age: profile.age,
       }),
-      json<NetPayResponse>(fetchFn, `${base}/v1/net-pay`, {
+      json<NetPayResponse>(fetchFn, cache, `${base}/v1/net-pay`, {
         annualSalaryEur,
         hasChildren: profile.hasChildren,
         age: profile.age,
