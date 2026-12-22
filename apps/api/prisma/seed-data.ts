@@ -31,6 +31,18 @@ export interface SeedThreshold {
   sourceKey: string;
 }
 
+export interface SeedContributionRate {
+  country: string;
+  code: string;
+  /** Percent as a decimal string, e.g. "18.6". */
+  ratePercent: string;
+  validFrom: string;
+  validTo: string | null;
+  legalBasis: string;
+  note: string | null;
+  sourceKey: string;
+}
+
 export const sources: SeedSource[] = [
   {
     key: 'de-svbezgrv-2026',
@@ -65,6 +77,70 @@ export const sources: SeedSource[] = [
     url: 'https://www.gesetze-im-internet.de/beschv_2013/__6.html',
     publisher: 'Federal Ministry of Justice (gesetze-im-internet.de)',
     title: '§ 6 BeschV – Beschäftigung bei ausgeprägter berufspraktischer Erfahrung',
+    kind: 'LAW',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-sgb5-241',
+    url: 'https://www.gesetze-im-internet.de/sgb_5/__241.html',
+    publisher: 'Federal Ministry of Justice (gesetze-im-internet.de)',
+    title: '§ 241 SGB V – Allgemeiner Beitragssatz',
+    kind: 'LAW',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-sgb5-243',
+    url: 'https://www.gesetze-im-internet.de/sgb_5/__243.html',
+    publisher: 'Federal Ministry of Justice (gesetze-im-internet.de)',
+    title: '§ 243 SGB V – Ermäßigter Beitragssatz',
+    kind: 'LAW',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-bmg-zusatzbeitrag-2026',
+    url: 'https://www.bundesanzeiger.de/pub/publication/oUJYVk8GYRXybnb9Y4h/content/oUJYVk8GYRXybnb9Y4h/BAnz%20AT%2010.11.2025%20B7.pdf',
+    publisher: 'Federal Ministry of Health (Bundesanzeiger)',
+    title:
+      'Bekanntmachung des durchschnittlichen Zusatzbeitragssatzes nach § 242a Absatz 2 SGB V für das Jahr 2026 (BAnz AT 10.11.2025 B7)',
+    kind: 'NOTICE',
+    language: 'de',
+    watched: false,
+  },
+  {
+    key: 'de-drv-beitragssatz',
+    url: 'https://www.deutsche-rentenversicherung.de/DRV/DE/Experten/Arbeitgeber-und-Steuerberater/summa-summarum/Lexikon/B/beitragssatz.html',
+    publisher: 'Deutsche Rentenversicherung',
+    title: 'Beitragssatz (allgemeine Rentenversicherung)',
+    kind: 'GUIDANCE',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-sgb3-341',
+    url: 'https://www.gesetze-im-internet.de/sgb_3/__341.html',
+    publisher: 'Federal Ministry of Justice (gesetze-im-internet.de)',
+    title: '§ 341 SGB III – Beitragssatz und Beitragsbemessung',
+    kind: 'LAW',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-pbav-2025',
+    url: 'https://www.gesetze-im-internet.de/pbav_2025/__1.html',
+    publisher: 'Federal Ministry of Justice (gesetze-im-internet.de)',
+    title: 'Pflegeversicherungs-Beitragssatzanpassungsverordnung 2025, § 1',
+    kind: 'LAW',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-sgb11-55',
+    url: 'https://www.gesetze-im-internet.de/sgb_11/__55.html',
+    publisher: 'Federal Ministry of Justice (gesetze-im-internet.de)',
+    title: '§ 55 SGB XI – Beitragssatz, Beitragsbemessungsgrenze',
     kind: 'LAW',
     language: 'de',
     watched: true,
@@ -117,5 +193,94 @@ export const thresholds: SeedThreshold[] = [
     legalBasis: '§ 6 Abs. 1 Satz 1 Nr. 2 BeschV',
     note: 'Derived: 45% of the 2026 pension contribution ceiling (101,400 EUR). Not required if the employer is bound by a collective agreement',
     sourceKey: 'de-beschv-6',
+  },
+  {
+    country: 'DE',
+    code: 'DE_HEALTH_CEILING',
+    amountEur: '69750.00',
+    period: 'YEAR',
+    validFrom: '2026-01-01',
+    validTo: '2027-01-01',
+    legalBasis: '§ 6 Abs. 7 SGB V, Sozialversicherungsrechengrößen-Verordnung 2026',
+    note: 'Contribution ceiling for health and long-term care insurance (equals the income limit under § 6 Abs. 7 SGB V)',
+    sourceKey: 'de-svbezgrv-2026',
+  },
+];
+
+/**
+ * Contribution rates (employee and employer together). Rates set in a law without an end date
+ * are stored as in force from 2026-01-01, the first year this app covers; earlier history is
+ * not loaded.
+ */
+export const contributionRates: SeedContributionRate[] = [
+  {
+    country: 'DE',
+    code: 'DE_PENSION',
+    ratePercent: '18.6',
+    validFrom: '2026-01-01',
+    validTo: null,
+    legalBasis: 'Beitragssatz allgemeine Rentenversicherung',
+    note: 'Unchanged since 2018 according to Deutsche Rentenversicherung',
+    sourceKey: 'de-drv-beitragssatz',
+  },
+  {
+    country: 'DE',
+    code: 'DE_UNEMPLOYMENT',
+    ratePercent: '2.6',
+    validFrom: '2026-01-01',
+    validTo: null,
+    legalBasis: '§ 341 Abs. 2 SGB III',
+    note: null,
+    sourceKey: 'de-sgb3-341',
+  },
+  {
+    country: 'DE',
+    code: 'DE_HEALTH_GENERAL',
+    ratePercent: '14.6',
+    validFrom: '2026-01-01',
+    validTo: null,
+    legalBasis: '§ 241 SGB V',
+    note: 'Used for the contribution actually paid',
+    sourceKey: 'de-sgb5-241',
+  },
+  {
+    country: 'DE',
+    code: 'DE_HEALTH_REDUCED',
+    ratePercent: '14.0',
+    validFrom: '2026-01-01',
+    validTo: null,
+    legalBasis: '§ 243 SGB V',
+    note: 'Used for the health part of the wage tax Vorsorgepauschale (§ 39b Abs. 2 Satz 5 Nr. 3 Buchst. b EStG)',
+    sourceKey: 'de-sgb5-243',
+  },
+  {
+    country: 'DE',
+    code: 'DE_HEALTH_AVG_SUPPLEMENT',
+    ratePercent: '2.9',
+    validFrom: '2026-01-01',
+    validTo: '2027-01-01',
+    legalBasis: '§ 242a Abs. 2 SGB V',
+    note: 'Average supplementary rate; each health insurer sets its own',
+    sourceKey: 'de-bmg-zusatzbeitrag-2026',
+  },
+  {
+    country: 'DE',
+    code: 'DE_CARE',
+    ratePercent: '3.6',
+    validFrom: '2025-01-01',
+    validTo: null,
+    legalBasis: '§ 1 Abs. 1 PBAV 2025',
+    note: 'Split half and half, except in Saxony (not modelled yet)',
+    sourceKey: 'de-pbav-2025',
+  },
+  {
+    country: 'DE',
+    code: 'DE_CARE_CHILDLESS_SURCHARGE',
+    ratePercent: '0.6',
+    validFrom: '2026-01-01',
+    validTo: null,
+    legalBasis: '§ 55 Abs. 3 Satz 1 SGB XI',
+    note: 'Paid by the employee alone, from the month after turning 23, if childless',
+    sourceKey: 'de-sgb11-55',
   },
 ];

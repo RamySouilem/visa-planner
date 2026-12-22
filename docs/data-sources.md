@@ -26,14 +26,27 @@ the following year.
 
 ## Pay, tax and cost of living
 
-| Source | Used for |
-| --- | --- |
-| BMF wage tax program flowchart (Programmablaufplan) 2026, BMF letter of 12 November 2025, IV C 5 - S 2361/00025/016/028 ([summary](https://www.datev-magazin.de/nachrichten-steuern-recht/steuern/programmablaufplaene-zur-lohnsteuer-fuer-ab-2026-142849)) | Wage tax and solidarity surcharge, milestone M3 |
-| [SVBezGrV 2026](https://www.gesetze-im-internet.de/svbezgrv_2026/BJNR1160A0025.html) | Contribution ceilings for social insurance |
-| [Destatis: net cold rents, Census 2022](https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Wohnen/_Grafik/_Interaktiv/nettokaltmieten.html) | Rent per square metre by municipality (reference year 2022) |
+The net pay calculator (`apps/api/src/netpay`) applies § 39b Abs. 2 EStG for tax class I on an
+annual basis. Tax formulas and fixed amounts of the law live in code next to their citation;
+rates and ceilings come from the database.
 
-Still to collect, with sources, in milestone M3: employee contribution rates for health, pension,
-unemployment and care insurance, and the average supplementary health insurance rate.
+| Value (2026) | Rule | Source |
+| --- | --- | --- |
+| Income tax tariff, basic allowance 12,348 EUR | § 32a Abs. 1 EStG, from 2026 | [§ 32a EStG](https://www.gesetze-im-internet.de/estg/__32a.html) |
+| Lump sums 1,230 EUR and 36 EUR | § 9a, § 10c EStG | [EStG](https://www.gesetze-im-internet.de/estg/) |
+| Vorsorgepauschale: pension, health (reduced rate), care, unemployment (within 1,900 EUR together with health and care) | § 39b Abs. 2 Satz 5 Nr. 3 EStG | [§ 39b EStG](https://www.gesetze-im-internet.de/estg/__39b.html) |
+| Solidarity surcharge: 5.5%, exemption limit 20,350 EUR, at most 11.9% of the excess | § 3 Abs. 3, § 4 SolZG | [§ 3](https://www.gesetze-im-internet.de/solzg_1995/__3.html), [§ 4](https://www.gesetze-im-internet.de/solzg_1995/__4.html) |
+| Pension insurance 18.6% | Contribution rate | [Deutsche Rentenversicherung](https://www.deutsche-rentenversicherung.de/DRV/DE/Experten/Arbeitgeber-und-Steuerberater/summa-summarum/Lexikon/B/beitragssatz.html) |
+| Unemployment insurance 2.6% | § 341 Abs. 2 SGB III | [§ 341 SGB III](https://www.gesetze-im-internet.de/sgb_3/__341.html) |
+| Health insurance 14.6% (14.0% reduced, used in the Vorsorgepauschale) | § 241, § 243 SGB V | [§ 241](https://www.gesetze-im-internet.de/sgb_5/__241.html), [§ 243](https://www.gesetze-im-internet.de/sgb_5/__243.html) |
+| Average health supplementary rate 2.9% | § 242a Abs. 2 SGB V | [BMG notice, BAnz AT 10.11.2025 B7](https://www.bundesanzeiger.de/pub/publication/oUJYVk8GYRXybnb9Y4h/content/oUJYVk8GYRXybnb9Y4h/BAnz%20AT%2010.11.2025%20B7.pdf) |
+| Care insurance 3.6% (since 2025-01-01), childless surcharge 0.6 points from age 23 | § 1 PBAV 2025, § 55 Abs. 3 SGB XI | [PBAV 2025](https://www.gesetze-im-internet.de/pbav_2025/__1.html), [§ 55 SGB XI](https://www.gesetze-im-internet.de/sgb_11/__55.html) |
+| Health and care contribution ceiling 69,750 EUR | § 6 Abs. 7 SGB V | [SVBezGrV 2026](https://www.gesetze-im-internet.de/svbezgrv_2026/BJNR1160A0025.html) |
+| BMF wage tax program flowchart 2026 (reference for payroll rounding) | BMF letter of 12 November 2025 | [Anlage 1 (PDF)](https://www.bundesfinanzministerium.de/Content/DE/Downloads/Steuern/Steuerarten/Lohnsteuer/Programmablaufplan/2025-11-12-PAP-2026-anlage-1.pdf?__blob=publicationFile&v=2) |
+| Rent per square metre by municipality (reference year 2022) | Census 2022 | [Destatis](https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Wohnen/_Grafik/_Interaktiv/nettokaltmieten.html) (next milestone) |
+
+Not modelled yet: church tax, tax classes other than I, private health insurance, Saxony's care
+insurance split, and allowances for children.
 
 ## Pending: 2027
 

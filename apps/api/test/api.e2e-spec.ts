@@ -92,4 +92,24 @@ describe('API (e2e)', () => {
       await post(body).expect(400);
     });
   });
+
+  describe('POST /v1/net-pay', () => {
+    const post = (body: object) => request(app.getHttpServer()).post('/v1/net-pay').send(body);
+
+    it('returns the 2026 net pay with its sources', async () => {
+      const res = await post({ annualSalaryEur: 65000, on: '2026-06-01' }).expect(200);
+      expect(res.body.monthlyNetCents).toBe(334088);
+      expect(res.body.tax.incomeTaxCents).toBe(1077200);
+      const codes = res.body.sources.map((s: { code: string }) => s.code);
+      expect(codes).toEqual(expect.arrayContaining(['DE_PENSION', 'DE_HEALTH_CEILING', 'DE_INCOME_TAX_TARIFF_2026']));
+    });
+
+    it('returns 422 outside 2026', async () => {
+      await post({ annualSalaryEur: 65000, on: '2027-01-15' }).expect(422);
+    });
+
+    it('rejects an invalid body', async () => {
+      await post({ annualSalaryEur: 'lots' }).expect(400);
+    });
+  });
 });
