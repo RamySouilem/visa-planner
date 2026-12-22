@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Python workers for Visa Planner: fetch official sources, parse them and detect changes"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.10",
+]
 
 [dependency-groups]
 dev = [
