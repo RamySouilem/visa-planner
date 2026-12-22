@@ -33,3 +33,6 @@ crash.log
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Generated Prisma client
+apps/api/src/generated/

@@ -15,22 +15,22 @@ flowchart LR
     src["Official German sources<br/>Federal Gazette, gesetze-im-internet.de,<br/>BMF, Destatis"]
     gha["GitHub Actions<br/>CI, deploy via OIDC"]
     issues["GitHub Issues<br/>change alerts"]
+    db[("PostgreSQL (Neon free plan)<br/>thresholds with sources<br/>and valid-from dates")]
 
-    subgraph aws["AWS (Terraform)"]
-        api["NestJS API<br/>rules engine, net pay"]
-        db[("PostgreSQL<br/>thresholds with sources<br/>and valid-from dates")]
-        queue["BullMQ on Redis"]
-        worker["Python watcher<br/>fetch, snapshot, diff"]
-        s3[("S3<br/>raw snapshots")]
+    subgraph aws["AWS always-free tier (Terraform)"]
+        api["NestJS API<br/>Lambda, function URL"]
+        queue["SQS<br/>(BullMQ on Redis locally)"]
+        sched["EventBridge Scheduler<br/>daily"]
+        worker["Python watcher<br/>Lambda: fetch, snapshot, diff"]
     end
 
     ext -- HTTPS JSON --> api
     api --> db
     api -- enqueue --> queue
+    sched --> queue
     queue --> worker
-    worker -- fetch on schedule --> src
+    worker -- fetch --> src
     worker --> db
-    worker --> s3
     worker -- open issue --> issues
     gha -- deploy --> aws
 ```
@@ -38,6 +38,9 @@ flowchart LR
 - **The API owns all logic and data.** The extension is a thin client.
 - **Numbers are data, rules are code.** Every threshold is a database row with its source URL, legal
   basis and valid-from date; the rules engine is a tested TypeScript module that reads them.
+- **It costs nothing to run.** Locally everything runs in docker compose. The optional cloud demo
+  uses only AWS always-free offers (Lambda, SQS, EventBridge Scheduler) and Neon's free Postgres,
+  with a budget alarm at 0.01 USD. No containers, managed databases, NAT gateways or load balancers.
 - **The watcher never changes a number by itself.** It detects that an official page changed and
   opens an issue; a person reviews the change and adds the new row.
 
@@ -46,7 +49,7 @@ flowchart LR
 | Path | What | Stack |
 | --- | --- | --- |
 | `apps/extension` | Browser extension: badge on job pages, popup | React, TypeScript, Vite, Manifest V3 |
-| `apps/api` | REST API: eligibility, net pay, sources | NestJS, TypeScript, Vitest |
+| `apps/api` | REST API: eligibility, net pay, sources | NestJS, Prisma, PostgreSQL, Vitest |
 | `workers` | Source watcher and future parsers | Python 3.13, uv, ruff, pytest |
 | `infra` | AWS infrastructure | Terraform |
 | `docs` | Data sources and design notes | Markdown |
@@ -59,8 +62,11 @@ Docker, and Terraform 1.9 or later for `infra`.
 ```bash
 cp .env.example .env
 docker compose up -d          # PostgreSQL and Redis
-pnpm install
-pnpm test                     # API and extension tests
+pnpm install                  # also generates the Prisma client
+pnpm --filter @visa-planner/api db:deploy   # apply migrations
+pnpm --filter @visa-planner/api db:seed     # load the sourced 2026 thresholds
+pnpm test                     # unit tests (API and extension)
+pnpm --filter @visa-planner/api test:e2e    # API tests against the local database
 pnpm --filter @visa-planner/api start:dev
 
 cd workers && uv sync && uv run pytest
@@ -68,6 +74,14 @@ cd workers && uv sync && uv run pytest
 
 Load the extension: run `pnpm --filter @visa-planner/extension build`, open `chrome://extensions`,
 enable developer mode and choose **Load unpacked** with `apps/extension/dist`.
+
+## API
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /health` | Liveness check |
+| `GET /v1/sources` | Official sources the app cites |
+| `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 
 ## Data sources
 
@@ -82,8 +96,8 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [ ] M3 Net pay (BMF wage tax algorithm) and rent per city
 - [ ] M4 Extension badge on LinkedIn and StepStone
 - [ ] M5 Python watcher with change alerts
-- [ ] M6 AWS deployment with Terraform and GitHub OIDC
-- [ ] M7 Screenshots, demo and store listing
+- [ ] M6 Free-tier AWS deployment with Terraform, GitHub OIDC and a 0.01 USD budget alarm
+- [ ] M7 Screenshots, demo and extension zip on GitHub Releases
 
 Later: more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
 

@@ -35,6 +35,41 @@ jobs:
           path: apps/extension/dist
           retention-days: 7
 
+  api-e2e:
+    name: API e2e (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: visa
+          POSTGRES_PASSWORD: visa
+          POSTGRES_DB: visa_planner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U visa -d visa_planner"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Throwaway CI database, not a secret.
+      DATABASE_URL: postgresql://visa:visa@localhost:5432/visa_planner
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:deploy
+      - run: pnpm db:seed
+      - run: pnpm test:e2e
+
   python:
     name: Python (workers)
     runs-on: ubuntu-latest

@@ -1,0 +1,42 @@
+import { sources, thresholds } from './seed-data.js';
+
+const cents = (amount: string) => Math.round(Number(amount) * 100);
+const amountOf = (code: string) => {
+  const row = thresholds.find((t) => t.code === code);
+  if (!row) throw new Error(`missing ${code}`);
+  return cents(row.amountEur);
+};
+
+describe('seed data', () => {
+  it('gives every threshold a known source, a legal basis and a valid-from date', () => {
+    const keys = new Set(sources.map((s) => s.key));
+    for (const t of thresholds) {
+      expect(keys.has(t.sourceKey), `${t.code} source`).toBe(true);
+      expect(t.legalBasis.length, `${t.code} legal basis`).toBeGreaterThan(0);
+      expect(t.validFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(t.amountEur).toMatch(/^\d+\.\d{2}$/);
+    }
+  });
+
+  it('uses https URLs on official German government domains', () => {
+    for (const s of sources) {
+      const host = new URL(s.url).hostname;
+      expect(s.url.startsWith('https://')).toBe(true);
+      expect(['www.gesetze-im-internet.de', 'www.bundesanzeiger.de']).toContain(host);
+    }
+  });
+
+  it('has no duplicate (code, valid_from) pairs', () => {
+    const pairs = thresholds.map((t) => `${t.code}@${t.validFrom}`);
+    expect(new Set(pairs).size).toBe(pairs.length);
+  });
+
+  // The published amounts must match the percentages in § 18g AufenthG and § 6 BeschV.
+  it.each([
+    ['DE_BLUE_CARD_STANDARD', 0.5],
+    ['DE_BLUE_CARD_REDUCED', 0.453],
+    ['DE_BESCHV_6_EXPERIENCE', 0.45],
+  ])('%s is %d of the pension contribution ceiling', (code, share) => {
+    expect(amountOf(code)).toBe(Math.round(amountOf('DE_PENSION_CEILING') * share));
+  });
+});

@@ -1,0 +1,61 @@
+// Runs against a real PostgreSQL with migrations applied and the seed loaded
+// (see the api-e2e job in .github/workflows/ci.yml).
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
+
+describe('API (e2e)', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('GET /health returns ok', async () => {
+    const res = await request(app.getHttpServer()).get('/health').expect(200);
+    expect(res.body.status).toBe('ok');
+  });
+
+  it('GET /v1/sources lists the seeded official sources', async () => {
+    const res = await request(app.getHttpServer()).get('/v1/sources').expect(200);
+    const keys = res.body.map((s: { key: string }) => s.key);
+    expect(keys).toEqual(expect.arrayContaining(['de-bmi-blue-card-2026', 'de-aufenthg-18g']));
+  });
+
+  it('GET /v1/thresholds returns the 2026 Blue Card threshold with its source', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/v1/thresholds')
+      .query({ country: 'DE', code: 'DE_BLUE_CARD_STANDARD', on: '2026-06-01' })
+      .expect(200);
+
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0]).toMatchObject({
+      code: 'DE_BLUE_CARD_STANDARD',
+      amountEur: '50700.00',
+      validFrom: '2026-01-01',
+      validTo: '2027-01-01',
+      legalBasis: '§ 18g Abs. 1 Satz 1 AufenthG',
+      source: { key: 'de-bmi-blue-card-2026' },
+    });
+  });
+
+  it('GET /v1/thresholds returns nothing for a date before the seeded values', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/v1/thresholds')
+      .query({ country: 'DE', on: '2025-12-31' })
+      .expect(200);
+    expect(res.body).toEqual([]);
+  });
+
+  it('GET /v1/thresholds rejects a malformed date', async () => {
+    await request(app.getHttpServer()).get('/v1/thresholds').query({ on: '31.12.2026' }).expect(400);
+  });
+});

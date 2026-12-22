@@ -1,0 +1,116 @@
+// Data model for Visa Planner. Every number the app uses is a row with a
+// source and a validity window; rules live in code and only read these rows.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SourceKind {
+  LAW
+  NOTICE
+  STATISTIC
+  TAX_ALGORITHM
+  GUIDANCE
+}
+
+enum ChangeStatus {
+  OPEN
+  REVIEWED
+  APPLIED
+  IGNORED
+}
+
+enum ThresholdPeriod {
+  YEAR
+  MONTH
+}
+
+/// An official page or document that we cite.
+model Source {
+  id        String     @id @default(uuid()) @db.Uuid
+  /// Stable slug used in seeds and code, e.g. "de-bmi-blue-card-2026".
+  key       String     @unique
+  url       String
+  publisher String
+  title     String
+  kind      SourceKind
+  language  String     @db.VarChar(5)
+  /// Whether the watcher should fetch this source on its schedule.
+  watched   Boolean    @default(true)
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  thresholds Threshold[]
+  snapshots  SourceSnapshot[]
+  changes    SourceChange[]
+
+  @@map("sources")
+}
+
+/// What the watcher saw when it fetched a source.
+model SourceSnapshot {
+  id            String   @id @default(uuid()) @db.Uuid
+  sourceId      String   @map("source_id") @db.Uuid
+  fetchedAt     DateTime @default(now()) @map("fetched_at")
+  httpStatus    Int      @map("http_status")
+  /// SHA-256 of the normalized extracted text.
+  contentHash   String   @map("content_hash") @db.Char(64)
+  extractedText String   @map("extracted_text")
+
+  source        Source         @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  changesAsPrev SourceChange[] @relation("PrevSnapshot")
+  changesAsNew  SourceChange[] @relation("NewSnapshot")
+
+  @@index([sourceId, fetchedAt(sort: Desc)])
+  @@map("source_snapshots")
+}
+
+/// A detected change, reviewed by a person before any threshold changes.
+model SourceChange {
+  id             String       @id @default(uuid()) @db.Uuid
+  sourceId       String       @map("source_id") @db.Uuid
+  prevSnapshotId String       @map("prev_snapshot_id") @db.Uuid
+  newSnapshotId  String       @map("new_snapshot_id") @db.Uuid
+  detectedAt     DateTime     @default(now()) @map("detected_at")
+  diffSummary    String       @map("diff_summary")
+  status         ChangeStatus @default(OPEN)
+
+  source       Source         @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  prevSnapshot SourceSnapshot @relation("PrevSnapshot", fields: [prevSnapshotId], references: [id])
+  newSnapshot  SourceSnapshot @relation("NewSnapshot", fields: [newSnapshotId], references: [id])
+
+  @@index([status])
+  @@map("source_changes")
+}
+
+/// A money threshold with its legal basis, source and validity window.
+model Threshold {
+  id         String          @id @default(uuid()) @db.Uuid
+  /// ISO 3166-1 alpha-2 country code.
+  country    String          @db.Char(2)
+  /// Stable code read by the rules engine, e.g. "DE_BLUE_CARD_STANDARD".
+  code       String
+  amountEur  Decimal         @map("amount_eur") @db.Decimal(12, 2)
+  period     ThresholdPeriod
+  validFrom  DateTime        @map("valid_from") @db.Date
+  /// Exclusive end date; null while the value is current.
+  validTo    DateTime?       @map("valid_to") @db.Date
+  legalBasis String          @map("legal_basis")
+  /// How the value is obtained, e.g. "50% of the 2026 pension contribution ceiling".
+  note       String?
+  sourceId   String          @map("source_id") @db.Uuid
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+
+  @@unique([code, validFrom])
+  @@index([country, code])
+  @@map("thresholds")
+}
