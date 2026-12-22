@@ -112,4 +112,33 @@ describe('API (e2e)', () => {
       await post({ annualSalaryEur: 'lots' }).expect(400);
     });
   });
+
+  describe('GET /v1/rent', () => {
+    const get = (location?: string) =>
+      request(app.getHttpServer()).get('/v1/rent').query(location === undefined ? {} : { location });
+
+    it('returns the Census 2022 figure for Munich with estimates and source', async () => {
+      const res = await get('München, Bayern, Deutschland').expect(200);
+      expect(res.body).toMatchObject({
+        matched: true,
+        region: { slug: 'munich' },
+        eurPerM2: '12.89',
+        referenceDate: '2022-05-15',
+        source: { key: 'de-destatis-census-2022-rents' },
+      });
+      expect(res.body.estimates).toEqual([
+        { rooms: 1, sizeM2: 40, monthlyColdRentEur: '515.60' },
+        { rooms: 2, sizeM2: 60, monthlyColdRentEur: '773.40' },
+      ]);
+    });
+
+    it('falls back to the national average for an unknown city', async () => {
+      const res = await get('Frankfurt (Oder)').expect(200);
+      expect(res.body).toMatchObject({ matched: false, region: { slug: 'germany' }, eurPerM2: '7.28' });
+    });
+
+    it('requires a location', async () => {
+      await get().expect(400);
+    });
+  });
 });
