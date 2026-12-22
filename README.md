@@ -30,8 +30,8 @@ flowchart LR
 - **The API owns all logic and data.** The extension is a thin client.
 - **Numbers are data, rules are code.** Every threshold is a database row with its source URL, legal
   basis and valid-from date; the rules engine is a tested TypeScript module that reads them.
-- **It runs locally and costs nothing.** The database and the watcher run in docker compose and the
-  API runs with Node. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
+- **It runs locally and costs nothing.** The database, the API and the watcher all run in docker
+  compose; for development the API also runs with Node and hot reload. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
   later, and `infra/` already holds its Terraform skeleton, checked in CI.
 - **The watcher never changes a number by itself.** `docker compose --profile watcher up -d` starts
   it; once a day it checks every official page and logs an alert when one changed. A person reviews
@@ -64,6 +64,12 @@ pnpm --filter @visa-planner/api start:dev
 
 cd workers && uv sync && uv run pytest
 docker compose --profile watcher up -d --build   # the source watcher, daily
+```
+
+To run the API in a container instead of `start:dev`, with migrations and the seed applied first:
+
+```bash
+docker compose --profile api up -d --build   # API on localhost:3000, healthcheck on /health/ready
 ```
 
 Load the extension: download the zip from

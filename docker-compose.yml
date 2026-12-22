@@ -26,6 +26,45 @@ services:
       timeout: 3s
       retries: 10
 
+  # The API in a container: `docker compose --profile api up -d --build` applies the migrations,
+  # loads the seed and starts the API on localhost:3000. Leave it off while running
+  # `pnpm --filter @visa-planner/api start:dev`, which uses the same port.
+  migrate:
+    profiles: ["api"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: build
+    environment:
+      DATABASE_URL: postgresql://visa:visa@postgres:5432/visa_planner
+    command: ["sh", "-c", "pnpm db:deploy && pnpm db:seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    profiles: ["api"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://visa:visa@postgres:5432/visa_planner
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   # The source watcher. Not started by a plain `docker compose up`; run
   # `docker compose --profile watcher up -d` after migrating and seeding the database.
   watcher:
