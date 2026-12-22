@@ -71,6 +71,8 @@ jobs:
       - run: pnpm test:e2e
       # The watcher writes the same tables, so its store tests run against this schema too.
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - name: Watcher store tests (PostgreSQL)
         working-directory: workers
         run: |

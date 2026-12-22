@@ -1,7 +1,8 @@
 # The source watcher for docker compose (`docker compose --profile watcher up -d`).
 FROM python:3.13-slim
 
-RUN pip install --no-cache-dir "uv>=0.9,<1"
+# The uv binary from its official image: no pip install layer, and the version is pinned.
+COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
@@ -14,4 +15,6 @@ RUN uv sync --locked --no-dev
 
 RUN useradd --create-home watcher
 USER watcher
-CMD ["uv", "run", "--no-sync", "python", "-m", "visa_workers.watch", "--every-hours", "24"]
+# Run the virtualenv's Python directly: no uv process sits between Docker and the watcher.
+ENV PATH="/app/.venv/bin:$PATH"
+CMD ["python", "-m", "visa_workers.watch", "--every-hours", "24"]

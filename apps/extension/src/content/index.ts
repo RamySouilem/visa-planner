@@ -10,8 +10,12 @@ let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
 let current: { job: JobInfo; salaryOverrideEur?: number } | null = null;
 let theme: Theme = 'system';
+// Each check gets a number; an answer that arrives after a newer check started is dropped, so a
+// slow answer for the previous ad (or an older salary) never overwrites the current one.
+let latestCheck = 0;
 
 async function check(job: JobInfo, salaryOverrideEur?: number) {
+  const id = ++latestCheck;
   current = { job, salaryOverrideEur };
   const request: CheckRequest = { type: 'visa-planner/check', job, ...(salaryOverrideEur ? { salaryOverrideEur } : {}) };
   badge?.update(LOADING_VIEW);
@@ -21,6 +25,7 @@ async function check(job: JobInfo, salaryOverrideEur?: number) {
   } catch (error) {
     response = { ok: false, error: String(error) };
   }
+  if (id !== latestCheck) return;
   badge?.update(toBadgeView(response));
 }
 
@@ -31,6 +36,7 @@ function scan() {
     badge = null;
     lastKey = null;
     current = null;
+    latestCheck++;
     return;
   }
   const job = extractJob(document, PAGE_SELECTORS[site]);
@@ -60,8 +66,9 @@ async function applyTheme() {
   badge?.setTheme(theme);
 }
 
-// Saving in Settings restyles the badge and rechecks the ad that is open.
-chrome.storage.onChanged.addListener(() => {
+// Saving the profile in Settings restyles the badge and rechecks the ad that is open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync' || !('profile' in changes)) return;
   void applyTheme();
   if (current) void check(current.job, current.salaryOverrideEur);
 });

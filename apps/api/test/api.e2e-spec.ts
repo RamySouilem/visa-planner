@@ -24,6 +24,11 @@ describe('API (e2e)', () => {
     expect(res.body.status).toBe('ok');
   });
 
+  it('GET /health/ready checks the database', async () => {
+    const res = await request(app.getHttpServer()).get('/health/ready').expect(200);
+    expect(res.body).toEqual({ status: 'ok', database: 'ok' });
+  });
+
   it('GET /v1/sources lists the seeded official sources', async () => {
     const res = await request(app.getHttpServer()).get('/v1/sources').expect(200);
     const keys = res.body.map((s: { key: string }) => s.key);

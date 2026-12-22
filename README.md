@@ -101,6 +101,7 @@ you save it.
 | Endpoint | Returns |
 | --- | --- |
 | `GET /health` | Liveness check |
+| `GET /health/ready` | Readiness check: answers 503 when PostgreSQL is unreachable |
 | `GET /v1/sources` | Official sources the app cites |
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 | `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used |

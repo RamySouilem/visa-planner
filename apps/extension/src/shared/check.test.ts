@@ -57,4 +57,15 @@ describe('runCheck', () => {
       error: 'No answer from http://localhost:3000',
     });
   });
+
+  it('gives every request a timeout so a hung API cannot keep the badge loading', async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const fn = (async (_url: string, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return new Response(JSON.stringify({ routes: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, fn);
+    expect(signals).toHaveLength(3);
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+  });
 });

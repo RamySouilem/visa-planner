@@ -3,9 +3,16 @@ import type { CheckRequest, CheckResponse, EligibilityResponse, NetPayResponse, 
 
 type Fetch = typeof fetch;
 
+/** How long one API call may take before the badge shows an error instead of loading forever. */
+export const REQUEST_TIMEOUT_MS = 10_000;
+
 /** GET without a body, POST with one. */
 async function json<T>(fetchFn: Fetch, url: string, body?: unknown): Promise<T> {
-  const init = body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const init: RequestInit =
+    body === undefined
+      ? { signal }
+      : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal };
   const res = await fetchFn(url, init).catch(() => {
     throw new Error(`No answer from ${new URL(url).origin}`);
   });
