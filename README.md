@@ -7,6 +7,11 @@ Every rule and threshold links to the official source it comes from.
 
 **Status:** V1 done for Germany ([extension 0.2.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.2.0)). Runs locally.
 
+![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
+
+*The badge on two sample job pages, with answers from a local API run: an ad with a salary and its
+panel, then an ad without a salary where you type one in. More [screenshots](#screenshots) below.*
+
 ## Architecture
 
 ```mermaid
@@ -21,7 +26,7 @@ flowchart LR
         worker["Python watcher<br/>daily: fetch, snapshot, diff"]
     end
 
-    ext -- HTTPS JSON --> api
+    ext -- HTTP JSON --> api
     api --> db
     worker -- fetch --> src
     worker --> db
@@ -91,6 +96,8 @@ tag `extension-v<version>`; the
    `src/shared/isco.ts`) and uses the lower end of the salary range.
 3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
+   Answers are cached in the service worker for 10 minutes, so reopening an ad doesn't call the API
+   again. On LinkedIn, which swaps job ads without a page load, the badge updates within 1.5 s.
 4. The badge shows the most favourable route and the monthly net pay. Clicking it opens a panel
    with that route's reasons, net pay and rent, the other routes, and the official sources. If the
    ad has no salary, you can type one. Settings has a theme picker (System, Light, Dark, Dim and
@@ -126,6 +133,10 @@ curl -s localhost:3000/v1/eligibility -H 'content-type: application/json' -d '{
 }'
 ```
 
+**Using the API from another app:** see [docs/integration.md](docs/integration.md) for every
+request and response field, the error cases, the rate limit, the CORS limits for browser apps
+and a brief to paste into the other app.
+
 The rules live in `apps/api/src/rules` as pure functions with no I/O. Euro amounts always come from
 the database rows in force on the evaluation date; the only numbers in code are the percentages and
 year counts written in the law, each next to its citation.
@@ -150,15 +161,19 @@ Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget ala
 
 ## Screenshots
 
-Demo on two sample job pages, with API answers taken from a local run: the badge on an ad with a
-salary, its panel, then an ad without a salary where you type one in.
-
-![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
-
 The panel leads with the most favourable route and its reasons, then net pay, rent, the other
 routes and the official sources:
 
-![Visa Planner badge on a job ad](docs/screenshots/extension-badge.png)
+![Visa Planner badge and panel on a sample job ad](docs/screenshots/extension-badge.png)
+
+Settings, with the same form as the popup: your background, the theme and the API address. Shown
+in the Light, Dark, Dim and High contrast themes:
+
+![Settings in the four themes](docs/screenshots/settings-themes.png)
+
+The panel in System (dark here), Light, Dark, Dim and High contrast:
+
+![The panel in each theme](docs/screenshots/panel-themes.png)
 
 ## Disclaimer
 
