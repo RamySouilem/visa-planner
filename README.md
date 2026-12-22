@@ -5,7 +5,7 @@ StepStone and a browser badge tells you whether the job qualifies for an EU Blue
 work permit, what you would take home each month after tax, and what rent costs in that city.
 Every rule and threshold links to the official source it comes from.
 
-**Status:** V1 in progress, Germany only. This is the project skeleton (milestone M0).
+**Status:** V1 in progress, Germany only. Runs locally.
 
 ## Architecture
 
@@ -13,34 +13,30 @@ Every rule and threshold links to the official source it comes from.
 flowchart LR
     ext["Chrome extension<br/>React + TypeScript, Manifest V3"]
     src["Official German sources<br/>Federal Gazette, gesetze-im-internet.de,<br/>BMF, Destatis"]
-    gha["GitHub Actions<br/>CI, deploy via OIDC"]
-    worker["Python watcher<br/>daily GitHub Actions run:<br/>fetch, snapshot, diff"]
-    issues["GitHub Issues<br/>change alerts"]
-    db[("PostgreSQL (Neon free plan)<br/>thresholds with sources<br/>and valid-from dates")]
+    gha["GitHub Actions<br/>CI on every pull request"]
 
-    subgraph aws["AWS always-free tier (Terraform)"]
-        api["NestJS API<br/>Lambda, function URL"]
+    subgraph local["Your machine (docker compose)"]
+        api["NestJS API<br/>localhost:3000"]
+        db[("PostgreSQL<br/>thresholds with sources<br/>and valid-from dates")]
+        worker["Python watcher<br/>daily: fetch, snapshot, diff"]
     end
 
     ext -- HTTPS JSON --> api
     api --> db
     worker -- fetch --> src
     worker --> db
-    worker -- open issue --> issues
-    gha -- deploy --> aws
-    gha -- daily schedule --> worker
 ```
 
 - **The API owns all logic and data.** The extension is a thin client.
 - **Numbers are data, rules are code.** Every threshold is a database row with its source URL, legal
   basis and valid-from date; the rules engine is a tested TypeScript module that reads them.
-- **It costs nothing to run.** Locally everything runs in docker compose. The optional cloud demo
-  uses only AWS always-free offers (Lambda with a function URL) and Neon's free Postgres,
-  with a budget alarm at 0.01 USD. No containers, managed databases, NAT gateways or load balancers.
+- **It runs locally and costs nothing.** The database and the watcher run in docker compose and the
+  API runs with Node. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
+  later, and `infra/` already holds its Terraform skeleton, checked in CI.
 - **The watcher never changes a number by itself.** It detects that an official page changed and
   opens an issue; a person reviews the change and adds the new row.
-- **The watcher runs on a GitHub Actions schedule.** It is free, needs no AWS resources and opens
-  issues with the built-in token. See [workers/README.md](workers/README.md).
+- **The watcher runs on your machine.** `docker compose --profile watcher up -d` starts it; it checks
+  every source once a day and prints alerts in its log. See [workers/README.md](workers/README.md).
 
 ## Repository layout
 
@@ -49,7 +45,7 @@ flowchart LR
 | `apps/extension` | Browser extension: badge on job pages, popup | React, TypeScript, Vite, Manifest V3 |
 | `apps/api` | REST API: eligibility, net pay, sources | NestJS, Prisma, PostgreSQL, Vitest |
 | `workers` | Source watcher and future parsers | Python 3.13, uv, ruff, pytest |
-| `infra` | AWS infrastructure | Terraform |
+| `infra` | Terraform skeleton for a later AWS deployment (no resources) | Terraform |
 | `docs` | Data sources and design notes | Markdown |
 
 ## Getting started
@@ -59,7 +55,7 @@ Docker, and Terraform 1.9 or later for `infra`.
 
 ```bash
 cp .env.example .env
-docker compose up -d          # PostgreSQL and Redis
+docker compose up -d          # PostgreSQL and Redis (Redis is not used yet)
 pnpm install                  # also generates the Prisma client
 pnpm --filter @visa-planner/api db:deploy   # apply migrations
 pnpm --filter @visa-planner/api db:seed     # load the sourced 2026 thresholds
@@ -68,6 +64,7 @@ pnpm --filter @visa-planner/api test:e2e    # API tests against the local databa
 pnpm --filter @visa-planner/api start:dev
 
 cd workers && uv sync && uv run pytest
+docker compose --profile watcher up -d --build   # the source watcher, daily
 ```
 
 Load the extension: run `pnpm --filter @visa-planner/extension build`, open `chrome://extensions`,
@@ -124,10 +121,10 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M3 Net pay (wage tax class I) and rent per city
 - [x] M4 Extension badge on LinkedIn and StepStone
 - [x] M5 Python watcher with change alerts
-- [ ] M6 Free-tier AWS deployment with Terraform, GitHub OIDC and a 0.01 USD budget alarm
+- [x] M6 Run everything locally: the watcher on a daily schedule in docker compose
 - [ ] M7 Screenshots, demo and extension zip on GitHub Releases
 
-Later: more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
+Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget alarm), more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
 
 ## Screenshots
 

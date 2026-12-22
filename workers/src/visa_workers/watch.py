@@ -3,7 +3,8 @@
 Usage:
     uv run python -m visa_workers.watch --dry-run       # fetch and print, write nothing
     uv run python -m visa_workers.watch                 # store snapshots, print alerts
-    uv run python -m visa_workers.watch --github-issues # also open GitHub issues (CI)
+    uv run python -m visa_workers.watch --github-issues # also open GitHub issues
+    uv run python -m visa_workers.watch --every-hours 24 # keep running, check daily
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
 from dataclasses import dataclass, field
 
 from .alerts import ChangeAlert, GitHubIssueNotifier, Notifier, PrintNotifier
@@ -93,19 +95,7 @@ def normalize_lines(text: str) -> str:
     return "\n".join(normalize_text(line) for line in text.splitlines())
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="fetch and extract only; no database"
-    )
-    parser.add_argument(
-        "--github-issues", action="store_true", help="open a GitHub issue per change"
-    )
-    parser.add_argument("--only", help="watch a single source key")
-    args = parser.parse_args(argv)
-
+def run_once(args: argparse.Namespace) -> int:
     user_agent = os.environ.get("WATCHER_USER_AGENT", DEFAULT_USER_AGENT)
     with make_client() as client:
         fetcher = Fetcher(client, user_agent)
@@ -137,16 +127,47 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"first snapshots: {len(report.first_snapshots)}, unchanged: {len(report.unchanged)},"
-        f" changed: {len(report.changed)}, errors: {len(report.errors)}"
+        f" changed: {len(report.changed)}, errors: {len(report.errors)}",
+        flush=True,
     )
     for error in report.errors:
-        print(f"error: {error}", file=sys.stderr)
+        print(f"error: {error}", file=sys.stderr, flush=True)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as summary:
             summary.write("## Official sources\n\n" + report.markdown())
     checked = len(report.first_snapshots) + len(report.unchanged) + len(report.changed)
     return 1 if report.errors and checked == 0 else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="fetch and extract only; no database"
+    )
+    parser.add_argument(
+        "--github-issues", action="store_true", help="open a GitHub issue per change"
+    )
+    parser.add_argument("--only", help="watch a single source key")
+    parser.add_argument(
+        "--every-hours",
+        type=float,
+        help="keep running and check again after this many hours (used by docker compose)",
+    )
+    args = parser.parse_args(argv)
+
+    if args.every_hours is None:
+        return run_once(args)
+    while True:
+        started = time.strftime("%Y-%m-%d %H:%M:%S %Z")
+        print(f"[{started}] checking official sources", flush=True)
+        try:
+            run_once(args)
+        except Exception as error:  # keep the schedule alive; the next run may succeed
+            print(f"run failed: {error}", file=sys.stderr, flush=True)
+        time.sleep(args.every_hours * 3600)
 
 
 if __name__ == "__main__":

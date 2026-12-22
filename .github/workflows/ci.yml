@@ -92,6 +92,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - name: Build the watcher image
+        run: docker build --tag visa-watcher .
 
   terraform:
     name: Terraform (infra)
