@@ -83,6 +83,7 @@ enable developer mode and choose **Load unpacked** with `apps/extension/dist`.
 | `GET /v1/sources` | Official sources the app cites |
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 | `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used |
+| `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
 | `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used |
 
 Example:
@@ -107,7 +108,7 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M0 Monorepo skeleton and CI
 - [x] M1 Data model, migrations and sourced seed data
 - [x] M2 Rules engine: Blue Card, skilled worker, IT specialist route
-- [ ] M3 Net pay (BMF wage tax algorithm) and rent per city
+- [x] M3 Net pay (wage tax class I) and rent per city
 - [ ] M4 Extension badge on LinkedIn and StepStone
 - [ ] M5 Python watcher with change alerts
 - [ ] M6 Free-tier AWS deployment with Terraform, GitHub OIDC and a 0.01 USD budget alarm
