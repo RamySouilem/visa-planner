@@ -43,7 +43,30 @@ rates and ceilings come from the database.
 | Care insurance 3.6% (since 2025-01-01), childless surcharge 0.6 points from age 23 | § 1 PBAV 2025, § 55 Abs. 3 SGB XI | [PBAV 2025](https://www.gesetze-im-internet.de/pbav_2025/__1.html), [§ 55 SGB XI](https://www.gesetze-im-internet.de/sgb_11/__55.html) |
 | Health and care contribution ceiling 69,750 EUR | § 6 Abs. 7 SGB V | [SVBezGrV 2026](https://www.gesetze-im-internet.de/svbezgrv_2026/BJNR1160A0025.html) |
 | BMF wage tax program flowchart 2026 (reference for payroll rounding) | BMF letter of 12 November 2025 | [Anlage 1 (PDF)](https://www.bundesfinanzministerium.de/Content/DE/Downloads/Steuern/Steuerarten/Lohnsteuer/Programmablaufplan/2025-11-12-PAP-2026-anlage-1.pdf?__blob=publicationFile&v=2) |
-| Rent per square metre by municipality (reference year 2022) | Census 2022 | [Destatis](https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Wohnen/_Grafik/_Interaktiv/nettokaltmieten.html) (next milestone) |
+
+### Rent
+
+Average net cold rent per square metre of existing tenancies on census day, 15 May 2022, from the
+[Destatis Census 2022 press release no. 45](https://www.destatis.de/DE/Presse/Pressemitteilungen/Zensus2022-Pressemitteilungen/PM_zenus2022_45.html)
+(25 June 2024, as corrected: Munich 12.89, not 12.98). New contracts are usually well above these
+averages, and the API says so.
+
+| Region | EUR per m² |
+| --- | --- |
+| Munich | 12.89 |
+| Frankfurt am Main | 10.58 |
+| Stuttgart | 10.39 |
+| Heidelberg | 10.02 |
+| Hamburg (city-state figure) | 9.16 |
+| Potsdam | 7.85 |
+| Berlin | 7.67 |
+| Hagen | 5.39 |
+| Chemnitz | 5.26 |
+| Germany (fallback for other cities) | 7.28 |
+
+More cities can be added from the Census 2022 municipality tables
+([Destatis](https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Wohnen/_Grafik/_Interaktiv/nettokaltmieten.html)).
+The flat sizes in the estimate (40 m² and 60 m²) are our own assumption.
 
 Not modelled yet: church tax, tax classes other than I, private health insurance, Saxony's care
 insurance split, and allowances for children.
