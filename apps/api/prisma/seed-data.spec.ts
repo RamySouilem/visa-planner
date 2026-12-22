@@ -1,4 +1,4 @@
-import { sources, thresholds } from './seed-data.js';
+import { contributionRates, sources, thresholds } from './seed-data.js';
 
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const amountOf = (code: string) => {
@@ -22,7 +22,21 @@ describe('seed data', () => {
     for (const s of sources) {
       const host = new URL(s.url).hostname;
       expect(s.url.startsWith('https://')).toBe(true);
-      expect(['www.gesetze-im-internet.de', 'www.bundesanzeiger.de']).toContain(host);
+      expect([
+        'www.gesetze-im-internet.de',
+        'www.bundesanzeiger.de',
+        'www.deutsche-rentenversicherung.de',
+      ]).toContain(host);
+    }
+  });
+
+  it('gives every contribution rate a known source and a valid-from date', () => {
+    const keys = new Set(sources.map((s) => s.key));
+    for (const r of contributionRates) {
+      expect(keys.has(r.sourceKey), `${r.code} source`).toBe(true);
+      expect(r.legalBasis.length).toBeGreaterThan(0);
+      expect(r.validFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Number(r.ratePercent)).toBeGreaterThan(0);
     }
   });
 

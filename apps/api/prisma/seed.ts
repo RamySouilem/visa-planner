@@ -1,6 +1,6 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { sources, thresholds } from './seed-data.js';
+import { contributionRates, sources, thresholds } from './seed-data.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -38,7 +38,22 @@ async function main() {
     });
   }
 
-  console.log(`Seeded ${sources.length} sources and ${thresholds.length} thresholds`);
+  for (const { sourceKey, validFrom, validTo, ...data } of contributionRates) {
+    const sourceId = idByKey.get(sourceKey);
+    if (!sourceId) {
+      throw new Error(`Rate ${data.code} references unknown source ${sourceKey}`);
+    }
+    const values = { ...data, sourceId, validTo: validTo ? new Date(validTo) : null };
+    await prisma.contributionRate.upsert({
+      where: { code_validFrom: { code: data.code, validFrom: new Date(validFrom) } },
+      create: { ...values, validFrom: new Date(validFrom) },
+      update: values,
+    });
+  }
+
+  console.log(
+    `Seeded ${sources.length} sources, ${thresholds.length} thresholds and ${contributionRates.length} contribution rates`,
+  );
 }
 
 try {

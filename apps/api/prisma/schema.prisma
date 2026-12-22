@@ -47,9 +47,10 @@ model Source {
   createdAt DateTime   @default(now()) @map("created_at")
   updatedAt DateTime   @updatedAt @map("updated_at")
 
-  thresholds Threshold[]
-  snapshots  SourceSnapshot[]
-  changes    SourceChange[]
+  thresholds        Threshold[]
+  contributionRates ContributionRate[]
+  snapshots         SourceSnapshot[]
+  changes           SourceChange[]
 
   @@map("sources")
 }
@@ -113,4 +114,26 @@ model Threshold {
   @@unique([code, validFrom])
   @@index([country, code])
   @@map("thresholds")
+}
+
+/// A social insurance contribution rate (total, employee and employer together) with its source.
+model ContributionRate {
+  id          String    @id @default(uuid()) @db.Uuid
+  country     String    @db.Char(2)
+  /// Stable code read by the net pay calculator, e.g. "DE_PENSION".
+  code        String
+  /// Percent of contributable income, e.g. 18.6.
+  ratePercent Decimal   @map("rate_percent") @db.Decimal(6, 3)
+  validFrom   DateTime  @map("valid_from") @db.Date
+  validTo     DateTime? @map("valid_to") @db.Date
+  legalBasis  String    @map("legal_basis")
+  note        String?
+  sourceId    String    @map("source_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+
+  @@unique([code, validFrom])
+  @@index([country, code])
+  @@map("contribution_rates")
 }
