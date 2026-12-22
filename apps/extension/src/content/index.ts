@@ -6,8 +6,10 @@ import { LOADING_VIEW, toBadgeView } from './view';
 
 let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
+let current: { job: JobInfo; salaryOverrideEur?: number } | null = null;
 
 async function check(job: JobInfo, salaryOverrideEur?: number) {
+  current = { job, salaryOverrideEur };
   const request: CheckRequest = { type: 'visa-planner/check', job, ...(salaryOverrideEur ? { salaryOverrideEur } : {}) };
   badge?.update(LOADING_VIEW);
   let response: CheckResponse;
@@ -25,6 +27,7 @@ function scan() {
     badge?.remove();
     badge = null;
     lastKey = null;
+    current = null;
     return;
   }
   const job = extractJob(document, PAGE_SELECTORS[site]);
@@ -33,7 +36,10 @@ function scan() {
   if (key === lastKey) return;
   lastKey = key;
   badge?.remove();
-  badge = mountBadge((salary) => void check(job, salary));
+  badge = mountBadge({
+    onSalary: (salary) => void check(job, salary),
+    onOpenSettings: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-settings' }),
+  });
   void check(job);
 }
 
@@ -44,3 +50,8 @@ new MutationObserver(() => {
   pending = window.setTimeout(scan, 500);
 }).observe(document.body, { childList: true, subtree: true });
 scan();
+
+// Saving the profile in Settings rechecks the ad that is open.
+chrome.storage.onChanged.addListener(() => {
+  if (current) void check(current.job, current.salaryOverrideEur);
+});

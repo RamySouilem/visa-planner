@@ -1,4 +1,4 @@
-import type { CheckResponse, RouteStatus } from '../shared/types';
+import type { CheckResponse, Profile, RouteStatus } from '../shared/types';
 
 export type BadgeTone = 'green' | 'amber' | 'red' | 'grey';
 
@@ -26,6 +26,8 @@ export interface BadgeView {
   notes: string[];
   sources: { label: string; url: string }[];
   needsSalary: boolean;
+  /** What the check assumed about the user, e.g. "University degree, 3 years of work, age 30". */
+  profile: string | null;
   disclaimer: string | null;
 }
 
@@ -45,6 +47,17 @@ const STATUS_LABELS: Record<RouteStatus, string> = {
   NOT_ELIGIBLE: 'Not eligible',
 };
 
+const QUALIFICATIONS: Record<Profile['qualification'], string> = {
+  degree: 'University degree',
+  vocational: 'Vocational training',
+  none: 'No recognised qualification',
+};
+
+function describeProfile(p: Profile): string {
+  const years = (n: number) => `${n} year${n === 1 ? '' : 's'}`;
+  return `${QUALIFICATIONS[p.qualification]}, ${years(p.experienceYearsInLastFive)} of work, ${years(p.itExperienceYearsInLastSeven)} in IT, age ${p.age}`;
+}
+
 const euro = new Intl.NumberFormat('en-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 const EMPTY: BadgeView = {
@@ -59,6 +72,7 @@ const EMPTY: BadgeView = {
   notes: [],
   sources: [],
   needsSalary: false,
+  profile: null,
   disclaimer: null,
 };
 
@@ -70,7 +84,7 @@ export function toBadgeView(result: CheckResponse): BadgeView {
       ...EMPTY,
       label: 'Visa Planner is offline',
       headline: 'Can’t reach the Visa Planner API',
-      error: `${result.error}. Start the API, or change its address in the extension popup.`,
+      error: `${result.error}. Check that the API is running, or change its address in Settings.`,
     };
   }
 
@@ -114,6 +128,7 @@ export function toBadgeView(result: CheckResponse): BadgeView {
     routes,
     notes,
     sources: Array.from(sources, ([url, label]) => ({ url, label })),
+    profile: describeProfile(result.profile),
     disclaimer: result.eligibility?.disclaimer ?? null,
   };
 

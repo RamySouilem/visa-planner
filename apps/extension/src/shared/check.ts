@@ -6,8 +6,10 @@ type Fetch = typeof fetch;
 /** GET without a body, POST with one. */
 async function json<T>(fetchFn: Fetch, url: string, body?: unknown): Promise<T> {
   const init = body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
-  const res = await fetchFn(url, init);
-  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  const res = await fetchFn(url, init).catch(() => {
+    throw new Error(`No answer from ${new URL(url).origin}`);
+  });
+  if (!res.ok) throw new Error(`${new URL(url).pathname} failed with HTTP ${res.status}`);
   return (await res.json()) as T;
 }
 
@@ -23,7 +25,7 @@ export async function runCheck(request: CheckRequest, profile: Profile, fetchFn:
       : Promise.resolve(null);
 
     if (salary === null) {
-      return { ok: true, isco, salaryUsedEur: null, eligibility: null, netPay: null, rent: await rentPromise };
+      return { ok: true, profile, isco, salaryUsedEur: null, eligibility: null, netPay: null, rent: await rentPromise };
     }
 
     const annualSalaryEur = Math.round(salary * 100) / 100;
@@ -44,7 +46,7 @@ export async function runCheck(request: CheckRequest, profile: Profile, fetchFn:
       }).catch(() => null),
       rentPromise,
     ]);
-    return { ok: true, isco, salaryUsedEur: annualSalaryEur, eligibility, netPay, rent };
+    return { ok: true, profile, isco, salaryUsedEur: annualSalaryEur, eligibility, netPay, rent };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

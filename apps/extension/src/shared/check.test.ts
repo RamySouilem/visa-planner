@@ -42,6 +42,19 @@ describe('runCheck', () => {
 
   it('reports API errors', async () => {
     const failing = (async () => new Response('nope', { status: 500 })) as unknown as typeof fetch;
-    expect(await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, failing)).toMatchObject({ ok: false });
+    expect(await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, failing)).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/failed with HTTP 500$/),
+    });
+  });
+
+  it('names the API address when nothing answers', async () => {
+    const offline = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    expect(await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, offline)).toEqual({
+      ok: false,
+      error: 'No answer from http://localhost:3000',
+    });
   });
 });
