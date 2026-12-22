@@ -7,6 +7,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 (native compiler) is not supported by the NestJS and Vitest toolchain yet;
+      # trying it makes every weekly npm run fail. Remove once the toolchain supports it.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
   - package-ecosystem: uv
     directory: /workers
     schedule:
