@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mountBadge } from './badge';
 import { toBadgeView } from './view';
-import type { CheckResult } from '../shared/types';
+import type { CheckResult, RouteResult } from '../shared/types';
 
 const result: CheckResult = {
   ok: true,
@@ -41,19 +41,39 @@ const result: CheckResult = {
 describe('toBadgeView', () => {
   it('summarises the best route, net pay and rent', () => {
     const view = toBadgeView(result);
-    expect(view).toMatchObject({ tone: 'amber', headline: 'Visa route likely', needsSalary: false });
-    expect(view.netPerMonth).toMatch(/3,200/);
-    expect(view.rentLine).toMatch(/^Munich: about €773 cold rent for 60 m² \(census 2022\)$/);
-    expect(view.routes.map((r) => r.name)).toEqual(['EU Blue Card', 'Skilled worker']);
+    expect(view).toMatchObject({ tone: 'amber', label: 'EU Blue Card: likely', detail: '€3,200 net/mo', needsSalary: false });
+    expect(view.best).toMatchObject({ name: 'EU Blue Card', status: 'Likely' });
+    expect(view.figures.map((f) => f.value)).toEqual(['€3,200 / month', '€773 / month']);
+    expect(view.figures[1]?.detail).toBe('Munich average cold rent, census 2022');
+    expect(view.routes.map((r) => r.name)).toEqual(['Skilled worker']);
+  });
+
+  it('puts the most favourable route first', () => {
+    const [blueCard, skilled] = result.eligibility!.routes as [RouteResult, RouteResult];
+    const view = toBadgeView({
+      ...result,
+      eligibility: { ...result.eligibility!, routes: [{ ...blueCard, status: 'NOT_ELIGIBLE' }, { ...skilled, status: 'ELIGIBLE' }] },
+    });
+    expect(view).toMatchObject({ tone: 'green', label: 'Skilled worker: eligible', best: { name: 'Skilled worker' } });
+    expect(view.routes.map((r) => r.status)).toEqual(['Not eligible']);
+  });
+
+  it('says so when no route is open', () => {
+    const routes = result.eligibility!.routes.map((r) => ({ ...r, status: 'NOT_ELIGIBLE' as const }));
+    const view = toBadgeView({ ...result, eligibility: { ...result.eligibility!, routes } });
+    expect(view).toMatchObject({ tone: 'red', label: 'No visa route found', best: null });
+    expect(view.routes).toHaveLength(2);
   });
 
   it('asks for a salary when the ad has none', () => {
     const view = toBadgeView({ ...result, salaryUsedEur: null, eligibility: null, netPay: null });
-    expect(view).toMatchObject({ tone: 'grey', headline: 'No salary in this ad', needsSalary: true });
+    expect(view).toMatchObject({ tone: 'grey', label: 'Add a salary to check', needsSalary: true, best: null });
   });
 
   it('shows API errors', () => {
-    expect(toBadgeView({ ok: false, error: 'boom' })).toMatchObject({ tone: 'grey', notes: ['boom', expect.any(String)] });
+    const view = toBadgeView({ ok: false, error: 'boom' });
+    expect(view).toMatchObject({ tone: 'grey', label: 'Visa Planner is offline', notes: [] });
+    expect(view.error).toMatch(/^boom\. Start the API/);
   });
 });
 
@@ -63,12 +83,22 @@ describe('mountBadge', () => {
     badge.update(toBadgeView(result));
     const root = badge.host.shadowRoot!;
     const button = root.querySelector('button.badge') as HTMLButtonElement;
-    expect(button.textContent).toMatch(/^Visa route likely · €3,200 net \/ month$/);
-    expect((root.querySelector('.panel') as HTMLElement).hidden).toBe(true);
+    const panel = root.querySelector('.panel') as HTMLElement;
+    expect(button.textContent).toBe('EU Blue Card: likely€3,200 net/mo');
+    expect(panel.hidden).toBe(true);
     button.click();
-    expect((root.querySelector('.panel') as HTMLElement).hidden).toBe(false);
+    expect(panel.hidden).toBe(false);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
     const links = Array.from(root.querySelectorAll('a')).map((a) => a.getAttribute('href'));
     expect(links).toEqual(['https://www.bundesanzeiger.de/x', 'https://www.destatis.de/rents']);
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(panel.hidden).toBe(true);
+    badge.remove();
+  });
+
+  it('shows a loading state until the first result', () => {
+    const badge = mountBadge(() => {});
+    expect(badge.host.shadowRoot!.querySelector('button.badge')!.textContent).toBe('Checking this job…');
     badge.remove();
   });
 

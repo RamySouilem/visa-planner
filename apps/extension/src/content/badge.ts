@@ -1,27 +1,109 @@
-import type { BadgeTone, BadgeView } from './view';
-
-const COLORS: Record<BadgeTone, string> = { green: '#1a7f37', amber: '#9a6700', red: '#cf222e', grey: '#57606a' };
+import { LOADING_VIEW, type BadgeView } from './view';
 
 const STYLE = `
   :host { all: initial; }
-  .wrap { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; font: 13px/1.4 system-ui, sans-serif; color: #1f2328; }
-  .badge { display: flex; gap: 8px; align-items: center; border: 0; border-radius: 999px; padding: 8px 14px; color: #fff; cursor: pointer; font: inherit; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-  .panel { position: absolute; right: 0; bottom: 48px; width: 360px; max-height: 70vh; overflow: auto; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  .wrap {
+    --surface: #fff; --raised: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
+    --accent: #0969da; --button: #0969da; --ring: #0969da; --shadow: 0 2px 6px rgb(31 35 40 / .12), 0 12px 32px rgb(31 35 40 / .16);
+    --green: #1a7f37; --green-bg: #dafbe1; --amber: #9a6700; --amber-bg: #fff8c5;
+    --red: #d1242f; --red-bg: #ffebe9; --grey: #59636e; --grey-bg: #eff2f5;
+    position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text);
+  }
+  @media (prefers-color-scheme: dark) {
+    .wrap {
+      --surface: #151b23; --raised: #212830; --text: #f0f6fc; --muted: #9198a1; --line: #3d444d;
+      --accent: #4493f8; --button: #1f6feb; --ring: #4493f8; --shadow: 0 0 0 1px #3d444d, 0 12px 32px rgb(1 4 9 / .6);
+      --green: #3fb950; --green-bg: rgb(46 160 67 / .16); --amber: #d29922; --amber-bg: rgb(187 128 9 / .18);
+      --red: #f85149; --red-bg: rgb(248 81 73 / .16); --grey: #9198a1; --grey-bg: rgb(110 118 129 / .2);
+    }
+  }
+  [data-tone="green"] { --tone: var(--green); --tone-bg: var(--green-bg); }
+  [data-tone="amber"] { --tone: var(--amber); --tone-bg: var(--amber-bg); }
+  [data-tone="red"] { --tone: var(--red); --tone-bg: var(--red-bg); }
+  [data-tone="grey"] { --tone: var(--grey); --tone-bg: var(--grey-bg); }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+
+  .badge {
+    display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 12px;
+    border: 0; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow);
+    cursor: pointer; white-space: nowrap; transition: transform 150ms cubic-bezier(.16, 1, .3, 1);
+  }
+  .badge:hover { transform: translateY(-1px); }
+  .badge:active { transform: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); flex: none; }
+  .label { font-weight: 600; }
+  .detail { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .panel {
+    width: 380px; max-height: min(70vh, 600px); overflow: auto; overscroll-behavior: contain;
+    background: var(--surface); border-radius: 12px; box-shadow: var(--shadow);
+    transition: opacity 160ms cubic-bezier(.16, 1, .3, 1), translate 160ms cubic-bezier(.16, 1, .3, 1);
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  @starting-style { .panel { opacity: 0; translate: 0 6px; } }
   .panel[hidden] { display: none; }
-  h2 { font-size: 14px; margin: 0 0 8px; }
-  h3 { font-size: 13px; margin: 12px 0 4px; }
-  ul { margin: 4px 0; padding-left: 18px; }
-  .route { margin: 6px 0; }
-  .status { font-weight: 600; }
-  .small { color: #57606a; font-size: 12px; }
-  a { color: #0969da; }
-  form { display: flex; gap: 6px; margin: 8px 0; }
-  input { flex: 1; padding: 4px 6px; font: inherit; }
+  @media (prefers-reduced-motion: reduce) { .badge, .panel { transition: none; } }
+
+  header { display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px 12px 16px; }
+  header + section { border-top: 1px solid var(--line); }
+  .title { flex: 1; min-width: 0; }
+  h2 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .close {
+    display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0 0; padding: 0;
+    border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer;
+  }
+  .close:hover { background: var(--raised); color: var(--text); }
+  .chip {
+    display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    color: var(--tone); background: var(--tone-bg); white-space: nowrap;
+  }
+  .heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+
+  section { padding: 12px 16px; }
+  section + section { border-top: 1px solid var(--line); }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+  dt { font-size: 12px; color: var(--muted); }
+  dd { margin: 0; }
+  .value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .routes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .route-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .route-name { font-weight: 600; }
+  ul.reasons, ul.list { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
+  li + li { margin-top: 2px; }
+  li::marker { color: var(--muted); }
+
+  form { display: flex; gap: 8px; margin-top: 10px; }
+  input {
+    flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--surface); font-variant-numeric: tabular-nums; caret-color: var(--accent);
+  }
+  input::placeholder { color: var(--muted); }
+  input:focus-visible { outline-offset: 0; border-color: var(--ring); }
+  .primary {
+    height: 32px; padding: 0 14px; border: 0; border-radius: 6px; cursor: pointer;
+    background: var(--button); color: #fff; font-weight: 600;
+  }
+  .primary:hover { filter: brightness(1.08); }
+
+  a { color: var(--accent); text-underline-offset: 2px; }
+  .error { color: var(--text); }
 `;
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
+const CLOSE_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string | null, className?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
+  if (text) node.textContent = text;
   if (className) node.className = className;
   return node;
 }
@@ -33,52 +115,87 @@ export interface BadgeHandle {
 }
 
 /**
- * Renders the badge and its detail panel in a closed-off shadow root, so the job site's CSS
- * cannot restyle it and ours cannot leak into the page. All text goes through textContent.
+ * Renders the badge and its panel in a shadow root, so the job site's CSS cannot restyle it and
+ * ours cannot leak into the page. All text goes through textContent.
  */
 export function mountBadge(onSalary: (annualEur: number) => void, doc: Document = document): BadgeHandle {
   const host = doc.createElement('visa-planner-badge');
   const root = host.attachShadow({ mode: 'open' });
   const style = doc.createElement('style');
   style.textContent = STYLE;
-  const wrap = el('div', undefined, 'wrap');
-  const panel = el('div', undefined, 'panel');
+  const wrap = el('div', null, 'wrap');
+  const panel = el('div', null, 'panel');
+  panel.id = 'panel';
   panel.hidden = true;
-  const button = el('button', 'Visa Planner: checking…', 'badge');
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-label', 'Visa Planner');
+  const button = el('button', null, 'badge');
   button.type = 'button';
-  button.style.background = COLORS.grey;
-  button.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    button.setAttribute('aria-expanded', String(!panel.hidden));
+  button.setAttribute('aria-controls', 'panel');
+  button.setAttribute('aria-expanded', 'false');
+
+  const toggle = (open: boolean) => {
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+  button.addEventListener('click', () => toggle(button.getAttribute('aria-expanded') !== 'true'));
+  wrap.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      toggle(false);
+      button.focus();
+    }
   });
+
+  const update = (view: BadgeView) => {
+    wrap.dataset.tone = view.tone;
+    const dot = el('span', null, 'dot');
+    button.replaceChildren(dot, el('span', view.label, 'label'));
+    if (view.detail) button.append(el('span', view.detail, 'detail'));
+    panel.replaceChildren(...renderPanel(view, onSalary, () => {
+      toggle(false);
+      button.focus();
+    }));
+  };
+
   wrap.append(panel, button);
   root.append(style, wrap);
   doc.body.append(host);
-
-  return {
-    host,
-    remove: () => host.remove(),
-    update(view) {
-      button.style.background = COLORS[view.tone];
-      button.textContent = view.netPerMonth ? `${view.headline} · ${view.netPerMonth}` : view.headline;
-      panel.replaceChildren(...renderPanel(view, onSalary));
-    },
-  };
+  update(LOADING_VIEW);
+  return { host, update, remove: () => host.remove() };
 }
 
-function renderPanel(view: BadgeView, onSalary: (annualEur: number) => void): Node[] {
-  const nodes: Node[] = [el('h2', view.headline)];
-  if (view.netPerMonth) nodes.push(el('p', `${view.netPerMonth} (tax class I, statutory health insurance, no church tax)`));
-  if (view.rentLine) nodes.push(el('p', view.rentLine));
+function renderPanel(view: BadgeView, onSalary: (annualEur: number) => void, onClose: () => void): Node[] {
+  const header = el('header');
+  const title = el('div', null, 'title');
+  const heading = el('div', null, 'heading');
+  heading.append(el('h2', view.headline));
+  if (view.best) {
+    const chip = el('span', view.best.status, 'chip');
+    heading.append(chip);
+    title.append(heading, el('div', view.best.legalBasis, 'muted small'));
+    if (view.best.reasons.length > 0) title.append(textList(view.best.reasons, 'reasons'));
+  } else {
+    title.append(heading);
+  }
+  const close = el('button', null, 'close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close');
+  close.innerHTML = CLOSE_ICON; // static markup, no page or API text
+  close.addEventListener('click', onClose);
+  header.append(title, close);
+  const nodes: Node[] = [header];
+
+  if (view.error) nodes.push(section(el('p', view.error, 'error')));
 
   if (view.needsSalary) {
     const form = el('form');
     const input = el('input');
     input.type = 'number';
     input.min = '1';
-    input.placeholder = 'Annual gross salary in €';
+    input.inputMode = 'numeric';
+    input.placeholder = 'e.g. 60000';
     input.setAttribute('aria-label', 'Annual gross salary in euros');
-    const submit = el('button', 'Check');
+    const submit = el('button', 'Check', 'primary');
     submit.type = 'submit';
     form.append(input, submit);
     form.addEventListener('submit', (event) => {
@@ -86,34 +203,41 @@ function renderPanel(view: BadgeView, onSalary: (annualEur: number) => void): No
       const value = Number(input.value);
       if (Number.isFinite(value) && value > 0) onSalary(value);
     });
-    nodes.push(el('p', 'This ad has no salary. Enter one to check the visa routes and net pay.'), form);
+    nodes.push(section(el('p', 'Enter the annual gross salary in euros to check the visa routes and net pay.'), form));
+  }
+
+  if (view.figures.length > 0) {
+    const list = el('dl');
+    for (const figure of view.figures) {
+      const item = el('div');
+      const dd = el('dd');
+      dd.append(el('div', figure.value, 'value'), el('div', figure.detail, 'muted small'));
+      item.append(el('dt', figure.label), dd);
+      list.append(item);
+    }
+    nodes.push(section(list));
   }
 
   if (view.routes.length > 0) {
-    nodes.push(el('h3', 'Routes'));
+    const list = el('ul', null, 'routes');
     for (const route of view.routes) {
-      const block = el('div', undefined, 'route');
-      const title = el('div');
-      title.append(el('span', `${route.name}: `), el('span', route.status.replace('_', ' ').toLowerCase(), 'status'));
-      block.append(title, el('div', route.legalBasis, 'small'));
-      if (route.reasons.length > 0) {
-        const list = el('ul');
-        for (const reason of route.reasons) list.append(el('li', reason));
-        block.append(list);
-      }
-      nodes.push(block);
+      const item = el('li');
+      const head = el('div', null, 'route-head');
+      const chip = el('span', route.status, 'chip');
+      chip.dataset.tone = route.tone;
+      head.append(el('span', route.name, 'route-name'), chip);
+      item.append(head, el('div', route.legalBasis, 'muted small'));
+      if (route.reasons.length > 0) item.append(textList(route.reasons, 'reasons'));
+      list.append(item);
     }
+    nodes.push(section(el('h3', view.best ? 'Other routes' : 'Routes checked'), list));
   }
 
-  if (view.notes.length > 0) {
-    const list = el('ul', undefined, 'small');
-    for (const note of view.notes) list.append(el('li', note));
-    nodes.push(el('h3', 'How we read this ad'), list);
-  }
+  if (view.notes.length > 0) nodes.push(section(el('h3', 'How this ad was read'), textList(view.notes, 'list small')));
 
   const safeSources = view.sources.filter((s) => s.url.startsWith('https://'));
   if (safeSources.length > 0) {
-    const list = el('ul', undefined, 'small');
+    const list = el('ul', null, 'list small');
     for (const source of safeSources) {
       const link = el('a', source.label);
       link.href = source.url;
@@ -123,9 +247,21 @@ function renderPanel(view: BadgeView, onSalary: (annualEur: number) => void): No
       item.append(link);
       list.append(item);
     }
-    nodes.push(el('h3', 'Official sources'), list);
+    nodes.push(section(el('h3', 'Official sources'), list));
   }
 
-  if (view.disclaimer) nodes.push(el('p', view.disclaimer, 'small'));
+  if (view.disclaimer) nodes.push(section(el('p', view.disclaimer, 'muted small')));
   return nodes;
+}
+
+function section(...children: Node[]): HTMLElement {
+  const node = el('section');
+  node.append(...children);
+  return node;
+}
+
+function textList(items: string[], className: string): HTMLUListElement {
+  const list = el('ul', null, className);
+  for (const item of items) list.append(el('li', item));
+  return list;
 }
