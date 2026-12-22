@@ -2,9 +2,9 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
-// Two entry points: the popup (an HTML page) and the content script that runs
-// on job pages. Content scripts cannot load ES module chunks, so the content
-// entry must stay self-contained (no code shared with the popup bundle).
+// The popup page and the background service worker (an ES module, so shared chunks are fine).
+// The content script is built separately by vite.content.config.ts as one classic script,
+// because content scripts cannot import ES module chunks.
 export default defineConfig({
   plugins: [react()],
   build: {
@@ -13,7 +13,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: resolve(import.meta.dirname, 'popup.html'),
-        content: resolve(import.meta.dirname, 'src/content/index.ts'),
+        background: resolve(import.meta.dirname, 'src/background/index.ts'),
       },
       output: {
         entryFileNames: '[name].js',

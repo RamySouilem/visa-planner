@@ -1,8 +1,45 @@
-import { detectJobSite } from './sites';
+import { extractJob, type JobInfo } from '../shared/job';
+import type { CheckRequest, CheckResponse } from '../shared/types';
+import { mountBadge, type BadgeHandle } from './badge';
+import { detectJobSite, PAGE_SELECTORS } from './sites';
+import { toBadgeView } from './view';
 
-// Placeholder: later milestones read the job title, city and salary from the
-// page, ask the API for an evaluation and render the badge.
-const site = detectJobSite(window.location.href);
-if (site) {
-  document.documentElement.dataset.visaPlanner = site;
+let badge: BadgeHandle | null = null;
+let lastKey: string | null = null;
+
+async function check(job: JobInfo, salaryOverrideEur?: number) {
+  const request: CheckRequest = { type: 'visa-planner/check', job, ...(salaryOverrideEur ? { salaryOverrideEur } : {}) };
+  let response: CheckResponse;
+  try {
+    response = (await chrome.runtime.sendMessage(request)) as CheckResponse;
+  } catch (error) {
+    response = { ok: false, error: String(error) };
+  }
+  badge?.update(toBadgeView(response));
 }
+
+function scan() {
+  const site = detectJobSite(window.location.href);
+  if (!site) {
+    badge?.remove();
+    badge = null;
+    lastKey = null;
+    return;
+  }
+  const job = extractJob(document, PAGE_SELECTORS[site]);
+  if (!job) return; // the job details have not rendered yet
+  const key = `${window.location.href}|${job.title}|${job.location}|${job.salary?.annualMinEur}`;
+  if (key === lastKey) return;
+  lastKey = key;
+  badge?.remove();
+  badge = mountBadge((salary) => void check(job, salary));
+  void check(job);
+}
+
+// LinkedIn swaps job ads without a page load, so watch the DOM and re-check when the ad changes.
+let pending: number | undefined;
+new MutationObserver(() => {
+  window.clearTimeout(pending);
+  pending = window.setTimeout(scan, 500);
+}).observe(document.body, { childList: true, subtree: true });
+scan();

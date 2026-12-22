@@ -1,3 +1,5 @@
+import type { PageSelectors } from '../shared/job';
+
 export type JobSite = 'linkedin' | 'stepstone';
 
 /**
@@ -28,3 +30,23 @@ export function detectJobSite(rawUrl: string): JobSite | null {
 
   return null;
 }
+
+/**
+ * Page selectors used when a job page has no JSON-LD. These follow the sites' current markup
+ * and will need updating when the sites redesign; the JSON-LD path is tried first.
+ */
+export const PAGE_SELECTORS: Record<JobSite, PageSelectors> = {
+  linkedin: {
+    title: ['.job-details-jobs-unified-top-card__job-title h1', '.top-card-layout__title', 'h1'],
+    location: [
+      '.job-details-jobs-unified-top-card__primary-description-container .tvm__text',
+      '.topcard__flavor--bullet',
+    ],
+    salary: ['.job-details-fit-level-preferences button', '.salary.compensation__salary', '.job-details-jobs-unified-top-card__job-insight'],
+  },
+  stepstone: {
+    title: ['[data-at="header-job-title"]', 'h1'],
+    location: ['[data-at="metadata-location"]'],
+    salary: ['[data-at="metadata-salary"]'],
+  },
+};

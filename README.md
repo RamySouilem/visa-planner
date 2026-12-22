@@ -75,6 +75,21 @@ cd workers && uv sync && uv run pytest
 Load the extension: run `pnpm --filter @visa-planner/extension build`, open `chrome://extensions`,
 enable developer mode and choose **Load unpacked** with `apps/extension/dist`.
 
+### How the extension works
+
+1. On a LinkedIn or StepStone job ad, the content script reads the schema.org `JobPosting`
+   JSON-LD (title, city, salary). Without JSON-LD it falls back to page selectors in
+   `src/content/sites.ts`, which need updating when the sites change their markup.
+2. It guesses an ISCO-08 occupation group from the job title (keyword rules in
+   `src/shared/isco.ts`) and uses the lower end of the salary range.
+3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
+   `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
+4. The badge shows the best route and the monthly net pay; clicking it shows each route's
+   reasons and the official sources. If the ad has no salary, you can type one.
+
+The API address defaults to `http://localhost:3000`; another address asks for that host's
+permission when you save it in the popup.
+
 ## API
 
 | Endpoint | Returns |
@@ -109,7 +124,7 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M1 Data model, migrations and sourced seed data
 - [x] M2 Rules engine: Blue Card, skilled worker, IT specialist route
 - [x] M3 Net pay (wage tax class I) and rent per city
-- [ ] M4 Extension badge on LinkedIn and StepStone
+- [x] M4 Extension badge on LinkedIn and StepStone
 - [ ] M5 Python watcher with change alerts
 - [ ] M6 Free-tier AWS deployment with Terraform, GitHub OIDC and a 0.01 USD budget alarm
 - [ ] M7 Screenshots, demo and extension zip on GitHub Releases
@@ -118,7 +133,9 @@ Later: more countries, a visa-sponsor signal, document checklists and timelines,
 
 ## Screenshots
 
-Coming with milestone M4.
+The badge on a job ad, with the detail panel open (sample page, API running locally):
+
+![Visa Planner badge on a job ad](docs/screenshots/extension-badge.png)
 
 ## Disclaimer
 

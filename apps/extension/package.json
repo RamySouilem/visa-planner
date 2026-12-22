@@ -1,11 +1,11 @@
 {
   "name": "@visa-planner/extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite build --watch --mode development",
-    "build": "tsc --noEmit && vite build",
+    "dev": "vite build --mode development && vite build -c vite.content.config.ts --watch --mode development",
+    "build": "tsc --noEmit && vite build && vite build -c vite.content.config.ts",
     "lint": "oxlint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -19,6 +19,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.0",
+    "jsdom": "^31.3.0",
     "oxlint": "^1.58.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
