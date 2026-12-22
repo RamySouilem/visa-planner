@@ -24,15 +24,16 @@ const used = (t: SourcedThreshold): UsedThreshold => ({
   sourceUrl: t.source.url,
 });
 
+// "€50,700", or "€45,934.20" when there are cents.
 const euros = (cents: number) =>
-  (cents / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  `€${(cents / 100).toLocaleString('en-GB', { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 const salaryReason = (salary: number, t: SourcedThreshold, label: string): Reason =>
   salary >= t.amountCents
-    ? { code: 'SALARY_MEETS_THRESHOLD', message: `Salary meets the ${label} of ${euros(t.amountCents)} EUR` }
+    ? { code: 'SALARY_MEETS_THRESHOLD', message: `Salary meets the ${label} of ${euros(t.amountCents)}` }
     : {
         code: 'SALARY_BELOW_THRESHOLD',
-        message: `Salary is ${euros(t.amountCents - salary)} EUR below the ${label} of ${euros(t.amountCents)} EUR`,
+        message: `Salary is ${euros(t.amountCents - salary)} below the ${label} of ${euros(t.amountCents)}`,
       };
 
 export function evaluateBlueCard(input: EligibilityInput, t: ThresholdSet): RouteResult {
@@ -187,11 +188,11 @@ export function evaluateSkilledWorker(input: EligibilityInput, t: ThresholdSet):
     if (input.annualSalaryCents < minimum) {
       reasons.push({
         code: 'AGE_RULE_SALARY_BELOW',
-        message: `From age 45 a first permit needs at least ${euros(minimum)} EUR (55% of the pension contribution ceiling, § 18 Abs. 2 Nr. 5), or proof of adequate retirement provision`,
+        message: `From age 45 a first permit needs at least ${euros(minimum)} (55% of the pension contribution ceiling, § 18 Abs. 2 Nr. 5), or proof of adequate retirement provision`,
       });
       return { ...base, status: 'NOT_ELIGIBLE', requiresAgencyApproval: true, reasons, thresholds };
     }
-    reasons.push({ code: 'AGE_RULE_MET', message: `Salary meets the age-45 minimum of ${euros(minimum)} EUR` });
+    reasons.push({ code: 'AGE_RULE_MET', message: `Salary meets the age-45 minimum of ${euros(minimum)}` });
   }
 
   reasons.push({ code: 'COMPARABLE_PAY_CHECKED', message: 'The agency checks that pay and conditions match German workers' });

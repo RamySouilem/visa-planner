@@ -1,11 +1,10 @@
 import { runCheck } from './check';
-import { DEFAULT_PROFILE, bestStatus, type RouteResult } from './types';
+import { DEFAULT_PROFILE } from './types';
 
 const job = {
   title: 'Senior Backend Engineer',
   location: 'München',
   salary: { annualMinEur: 62_000, annualMaxEur: 78_000, period: 'year' as const },
-  extractedFrom: 'json-ld' as const,
 };
 
 function fakeFetch() {
@@ -43,14 +42,19 @@ describe('runCheck', () => {
 
   it('reports API errors', async () => {
     const failing = (async () => new Response('nope', { status: 500 })) as unknown as typeof fetch;
-    expect(await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, failing)).toMatchObject({ ok: false });
+    expect(await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, failing)).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/failed with HTTP 500$/),
+    });
   });
-});
 
-describe('bestStatus', () => {
-  const route = (status: RouteResult['status']) => ({ status }) as RouteResult;
-  it('prefers the most favourable route', () => {
-    expect(bestStatus([route('NOT_ELIGIBLE'), route('LIKELY'), route('UNKNOWN')])).toBe('LIKELY');
-    expect(bestStatus([])).toBeNull();
+  it('names the API address when nothing answers', async () => {
+    const offline = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    expect(await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, offline)).toEqual({
+      ok: false,
+      error: 'No answer from http://localhost:3000',
+    });
   });
 });

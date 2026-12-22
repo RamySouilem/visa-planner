@@ -66,6 +66,8 @@ export interface CheckRequest {
 
 export interface CheckResult {
   ok: true;
+  /** The profile the check used, shown so the user can spot stale settings. */
+  profile: Profile;
   isco: IscoGuess | null;
   salaryUsedEur: number | null;
   eligibility: EligibilityResponse | null;
@@ -79,11 +81,3 @@ export interface CheckError {
 }
 
 export type CheckResponse = CheckResult | CheckError;
-
-const ORDER: RouteStatus[] = ['ELIGIBLE', 'LIKELY', 'UNKNOWN', 'NOT_ELIGIBLE'];
-
-/** The badge shows the most favourable route. */
-export function bestStatus(routes: RouteResult[]): RouteStatus | null {
-  if (routes.length === 0) return null;
-  return routes.map((r) => r.status).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))[0] ?? null;
-}

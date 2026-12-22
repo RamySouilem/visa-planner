@@ -33,10 +33,9 @@ flowchart LR
 - **It runs locally and costs nothing.** The database and the watcher run in docker compose and the
   API runs with Node. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
   later, and `infra/` already holds its Terraform skeleton, checked in CI.
-- **The watcher never changes a number by itself.** It detects that an official page changed and
-  opens an issue; a person reviews the change and adds the new row.
-- **The watcher runs on your machine.** `docker compose --profile watcher up -d` starts it; it checks
-  every source once a day and prints alerts in its log. See [workers/README.md](workers/README.md).
+- **The watcher never changes a number by itself.** `docker compose --profile watcher up -d` starts
+  it; once a day it checks every official page and logs an alert when one changed. A person reviews
+  the change and adds the new row. See [workers/README.md](workers/README.md).
 
 ## Repository layout
 
@@ -86,11 +85,15 @@ tag `extension-v<version>`; the
    `src/shared/isco.ts`) and uses the lower end of the salary range.
 3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
-4. The badge shows the best route and the monthly net pay; clicking it shows each route's
-   reasons and the official sources. If the ad has no salary, you can type one.
+4. The badge shows the most favourable route and the monthly net pay. Clicking it opens a panel
+   with that route's reasons, net pay and rent, the other routes, and the official sources. If the
+   ad has no salary, you can type one. The badge and popup follow the system light or dark theme.
 
-The API address defaults to `http://localhost:3000`; another address asks for that host's
-permission when you save it in the popup.
+On first install the extension opens Settings (the same form as the popup) so checks use your own
+background, and the panel shows which profile each result is for, with a link back to Settings.
+Saving rechecks the job ad that is open. Settings also shows whether the API answers. The API
+address defaults to `http://localhost:3000`; another address asks for that host's permission when
+you save it.
 
 ## API
 
@@ -135,12 +138,13 @@ Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget ala
 
 ## Screenshots
 
-Demo on two sample job pages with the API running locally: the badge on an ad with a salary,
-its detail panel, then an ad without a salary where you type one in.
+Demo on two sample job pages, with API answers taken from a local run: the badge on an ad with a
+salary, its panel, then an ad without a salary where you type one in.
 
 ![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
 
-The detail panel lists each route's reasons, the rent estimate and the official sources:
+The panel leads with the most favourable route and its reasons, then net pay, rent, the other
+routes and the official sources:
 
 ![Visa Planner badge on a job ad](docs/screenshots/extension-badge.png)
 

@@ -29,7 +29,6 @@ describe('extractJob', () => {
       title: 'Senior Backend Engineer (m/w/d)',
       location: 'München',
       salary: { annualMinEur: 62_000, annualMaxEur: 78_000, period: 'year' },
-      extractedFrom: 'json-ld',
     });
   });
 
@@ -61,7 +60,6 @@ describe('extractJob', () => {
       title: 'Frontend Developer',
       location: 'Hamburg',
       salary: { annualMinEur: 55_000, annualMaxEur: 65_000 },
-      extractedFrom: 'page',
     });
   });
 
