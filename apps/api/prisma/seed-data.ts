@@ -43,6 +43,24 @@ export interface SeedContributionRate {
   sourceKey: string;
 }
 
+export interface SeedRegion {
+  slug: string;
+  name: string;
+  nameEn: string;
+  kind: 'COUNTRY' | 'STATE' | 'CITY';
+  country: string;
+}
+
+export interface SeedRentStat {
+  regionSlug: string;
+  /** Euros per square metre as a decimal string. */
+  eurPerM2: string;
+  referenceDate: string;
+  validFrom: string;
+  note: string | null;
+  sourceKey: string;
+}
+
 export const sources: SeedSource[] = [
   {
     key: 'de-svbezgrv-2026',
@@ -135,6 +153,15 @@ export const sources: SeedSource[] = [
     kind: 'LAW',
     language: 'de',
     watched: true,
+  },
+  {
+    key: 'de-destatis-census-2022-rents',
+    url: 'https://www.destatis.de/DE/Presse/Pressemitteilungen/Zensus2022-Pressemitteilungen/PM_zenus2022_45.html',
+    publisher: 'Federal Statistical Office (Destatis)',
+    title: 'Zensus 2022: Drei Viertel aller Wohnungen mit Gas oder Öl beheizt (press release no. 45, 25 June 2024, corrected)',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: false,
   },
   {
     key: 'de-sgb11-55',
@@ -283,4 +310,45 @@ export const contributionRates: SeedContributionRate[] = [
     note: 'Paid by the employee alone, from the month after turning 23, if childless',
     sourceKey: 'de-sgb11-55',
   },
+];
+
+const CENSUS_DAY = '2022-05-15';
+const CENSUS_RENTS_PUBLISHED = '2024-06-25';
+const CENSUS_NOTE =
+  'Average net cold rent of existing tenancies on census day; new contracts are usually higher';
+
+export const regions: SeedRegion[] = [
+  { slug: 'germany', name: 'Deutschland', nameEn: 'Germany', kind: 'COUNTRY', country: 'DE' },
+  { slug: 'hamburg', name: 'Hamburg', nameEn: 'Hamburg', kind: 'STATE', country: 'DE' },
+  { slug: 'munich', name: 'München', nameEn: 'Munich', kind: 'CITY', country: 'DE' },
+  { slug: 'frankfurt', name: 'Frankfurt am Main', nameEn: 'Frankfurt', kind: 'CITY', country: 'DE' },
+  { slug: 'stuttgart', name: 'Stuttgart', nameEn: 'Stuttgart', kind: 'CITY', country: 'DE' },
+  { slug: 'heidelberg', name: 'Heidelberg', nameEn: 'Heidelberg', kind: 'CITY', country: 'DE' },
+  { slug: 'potsdam', name: 'Potsdam', nameEn: 'Potsdam', kind: 'CITY', country: 'DE' },
+  { slug: 'berlin', name: 'Berlin', nameEn: 'Berlin', kind: 'CITY', country: 'DE' },
+  { slug: 'hagen', name: 'Hagen', nameEn: 'Hagen', kind: 'CITY', country: 'DE' },
+  { slug: 'chemnitz', name: 'Chemnitz', nameEn: 'Chemnitz', kind: 'CITY', country: 'DE' },
+];
+
+const census = (regionSlug: string, eurPerM2: string, note: string = CENSUS_NOTE): SeedRentStat => ({
+  regionSlug,
+  eurPerM2,
+  referenceDate: CENSUS_DAY,
+  validFrom: CENSUS_RENTS_PUBLISHED,
+  note,
+  sourceKey: 'de-destatis-census-2022-rents',
+});
+
+/** Figures as printed in the Destatis press release (Munich as corrected: 12.89, not 12.98). */
+export const rentStats: SeedRentStat[] = [
+  census('germany', '7.28'),
+  census('hamburg', '9.16', `${CENSUS_NOTE}. Hamburg is a city-state; this is the state figure`),
+  census('munich', '12.89'),
+  census('frankfurt', '10.58'),
+  census('stuttgart', '10.39'),
+  census('heidelberg', '10.02'),
+  census('potsdam', '7.85'),
+  census('berlin', '7.67'),
+  census('hagen', '5.39'),
+  census('chemnitz', '5.26'),
 ];

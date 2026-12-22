@@ -27,6 +27,12 @@ enum ChangeStatus {
   IGNORED
 }
 
+enum RegionKind {
+  COUNTRY
+  STATE
+  CITY
+}
+
 enum ThresholdPeriod {
   YEAR
   MONTH
@@ -49,6 +55,7 @@ model Source {
 
   thresholds        Threshold[]
   contributionRates ContributionRate[]
+  rentStats         RentStat[]
   snapshots         SourceSnapshot[]
   changes           SourceChange[]
 
@@ -136,4 +143,41 @@ model ContributionRate {
   @@unique([code, validFrom])
   @@index([country, code])
   @@map("contribution_rates")
+}
+
+/// A place we have statistics for: a city, a federal state, or the whole country (fallback).
+model Region {
+  id      String     @id @default(uuid()) @db.Uuid
+  /// Stable lowercase slug, e.g. "munich", "hamburg", "germany".
+  slug    String     @unique
+  /// Official German name, e.g. "München".
+  name    String
+  /// Common English name, e.g. "Munich".
+  nameEn  String     @map("name_en")
+  kind    RegionKind
+  country String     @db.Char(2)
+
+  rentStats RentStat[]
+
+  @@map("regions")
+}
+
+/// Average net cold rent per square metre for a region, from an official statistic.
+model RentStat {
+  id            String   @id @default(uuid()) @db.Uuid
+  regionId      String   @map("region_id") @db.Uuid
+  eurPerM2      Decimal  @map("eur_per_m2") @db.Decimal(6, 2)
+  /// The date the statistic describes, e.g. the census day 2022-05-15.
+  referenceDate DateTime @map("reference_date") @db.Date
+  /// The date the figure was published and became usable.
+  validFrom     DateTime @map("valid_from") @db.Date
+  note          String?
+  sourceId      String   @map("source_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  region Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+
+  @@unique([regionId, referenceDate])
+  @@map("rent_stats")
 }

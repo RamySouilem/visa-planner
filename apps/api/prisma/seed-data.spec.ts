@@ -1,4 +1,4 @@
-import { contributionRates, sources, thresholds } from './seed-data.js';
+import { contributionRates, regions, rentStats, sources, thresholds } from './seed-data.js';
 
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const amountOf = (code: string) => {
@@ -26,6 +26,7 @@ describe('seed data', () => {
         'www.gesetze-im-internet.de',
         'www.bundesanzeiger.de',
         'www.deutsche-rentenversicherung.de',
+        'www.destatis.de',
       ]).toContain(host);
     }
   });
@@ -38,6 +39,17 @@ describe('seed data', () => {
       expect(r.validFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(Number(r.ratePercent)).toBeGreaterThan(0);
     }
+  });
+
+  it('gives every rent figure a known region and source, and a national fallback', () => {
+    const keys = new Set(sources.map((s) => s.key));
+    const slugs = new Set(regions.map((r) => r.slug));
+    for (const r of rentStats) {
+      expect(slugs.has(r.regionSlug), r.regionSlug).toBe(true);
+      expect(keys.has(r.sourceKey)).toBe(true);
+      expect(r.eurPerM2).toMatch(/^\d+\.\d{2}$/);
+    }
+    expect(rentStats.some((r) => r.regionSlug === 'germany')).toBe(true);
   });
 
   it('has no duplicate (code, valid_from) pairs', () => {
