@@ -5,7 +5,7 @@ StepStone and a browser badge tells you whether the job qualifies for an EU Blue
 work permit, what you would take home each month after tax, and what rent costs in that city.
 Every rule and threshold links to the official source it comes from.
 
-**Status:** V1 in progress, Germany only. Runs locally.
+**Status:** V1 done for Germany ([extension 0.2.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.2.0)). Runs locally.
 
 ## Architecture
 
@@ -129,7 +129,7 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M4 Extension badge on LinkedIn and StepStone
 - [x] M5 Python watcher with change alerts
 - [x] M6 Run everything locally: the watcher on a daily schedule in docker compose
-- [ ] M7 Screenshots, demo and extension zip on GitHub Releases
+- [x] M7 Screenshots, demo and extension zip on GitHub Releases
 
 Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget alarm), more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
 
