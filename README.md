@@ -89,8 +89,11 @@ tag `extension-v<version>`; the
    with that route's reasons, net pay and rent, the other routes, and the official sources. If the
    ad has no salary, you can type one. The badge and popup follow the system light or dark theme.
 
-The API address defaults to `http://localhost:3000`; another address asks for that host's
-permission when you save it in the popup.
+On first install the extension opens Settings (the same form as the popup) so checks use your own
+background, and the panel shows which profile each result is for, with a link back to Settings.
+Saving rechecks the job ad that is open. Settings also shows whether the API answers. The API
+address defaults to `http://localhost:3000`; another address asks for that host's permission when
+you save it.
 
 ## API
 

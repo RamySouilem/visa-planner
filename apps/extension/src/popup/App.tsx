@@ -3,13 +3,29 @@ import { loadProfile, saveProfile } from '../shared/profile';
 import { DEFAULT_PROFILE, type Profile } from '../shared/types';
 
 type Status = { kind: 'ok' | 'error'; text: string } | null;
+type ApiState = 'checking' | 'up' | 'down';
+
+async function ping(base: string): Promise<ApiState> {
+  try {
+    const res = await fetch(`${base.replace(/\/+$/, '')}/health`);
+    return res.ok ? 'up' : 'down';
+  } catch {
+    return 'down';
+  }
+}
+
+const API_TEXT: Record<ApiState, string> = { checking: 'Checking the API…', up: 'API connected', down: 'No answer from the API' };
 
 export function App() {
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const [status, setStatus] = useState<Status>(null);
+  const [api, setApi] = useState<ApiState>('checking');
 
   useEffect(() => {
-    void loadProfile().then(setProfile);
+    void loadProfile().then((p) => {
+      setProfile(p);
+      void ping(p.apiBaseUrl).then(setApi);
+    });
   }, []);
 
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => {
@@ -34,13 +50,15 @@ export function App() {
       return;
     }
     await saveProfile(profile);
-    setStatus({ kind: 'ok', text: 'Saved. Reload the job ad to recheck.' });
+    setStatus({ kind: 'ok', text: 'Saved. Open job ads update by themselves.' });
+    setApi('checking');
+    setApi(await ping(profile.apiBaseUrl));
   };
 
   return (
     <main>
       <h1>Visa Planner</h1>
-      <p>Open a job ad on LinkedIn or StepStone to see your visa routes, net pay and rent.</p>
+      <p>Fill in your background once. Then open a job ad on LinkedIn or StepStone to see your visa routes, net pay and rent.</p>
       <form onSubmit={onSubmit}>
         <fieldset>
           <legend>Your background</legend>
@@ -79,6 +97,14 @@ export function App() {
             Address
             <input type="url" value={profile.apiBaseUrl} onChange={(e) => set('apiBaseUrl', e.target.value)} />
           </label>
+          <p className="api" data-state={api} role="status">
+            {API_TEXT[api]}
+            {api === 'down' && (
+              <span>
+                . Start it with <code>pnpm --filter @visa-planner/api start:dev</code>
+              </span>
+            )}
+          </p>
           <p className="hint">Your profile stays in this browser and is only sent to this address.</p>
         </fieldset>
         <footer>

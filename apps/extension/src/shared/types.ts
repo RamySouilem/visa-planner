@@ -66,6 +66,8 @@ export interface CheckRequest {
 
 export interface CheckResult {
   ok: true;
+  /** The profile the check used, shown so the user can spot stale settings. */
+  profile: Profile;
   isco: IscoGuess | null;
   salaryUsedEur: number | null;
   eligibility: EligibilityResponse | null;

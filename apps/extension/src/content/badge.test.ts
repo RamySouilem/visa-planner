@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { mountBadge } from './badge';
 import { toBadgeView } from './view';
-import type { CheckResult, RouteResult } from '../shared/types';
+import { DEFAULT_PROFILE, type CheckResult, type RouteResult } from '../shared/types';
 
 const result: CheckResult = {
   ok: true,
+  profile: DEFAULT_PROFILE,
   isco: { code: '2512', label: 'Software developers' },
   salaryUsedEur: 62_000,
   eligibility: {
@@ -46,6 +47,7 @@ describe('toBadgeView', () => {
     expect(view.figures.map((f) => f.value)).toEqual(['€3,200 / month', '€773 / month']);
     expect(view.figures[1]?.detail).toBe('Munich average cold rent, census 2022');
     expect(view.routes.map((r) => r.name)).toEqual(['Skilled worker']);
+    expect(view.profile).toBe('University degree, 3 years of work, 3 years in IT, age 30');
   });
 
   it('puts the most favourable route first', () => {
@@ -73,13 +75,15 @@ describe('toBadgeView', () => {
   it('shows API errors', () => {
     const view = toBadgeView({ ok: false, error: 'boom' });
     expect(view).toMatchObject({ tone: 'grey', label: 'Visa Planner is offline', notes: [] });
-    expect(view.error).toMatch(/^boom\. Start the API/);
+    expect(view.error).toMatch(/^boom\. Check that the API is running/);
   });
 });
 
 describe('mountBadge', () => {
+  const noop = { onSalary: () => {}, onOpenSettings: () => {} };
+
   it('renders in a shadow root, opens the panel and drops non-https links', () => {
-    const badge = mountBadge(() => {});
+    const badge = mountBadge(noop);
     badge.update(toBadgeView(result));
     const root = badge.host.shadowRoot!;
     const button = root.querySelector('button.badge') as HTMLButtonElement;
@@ -96,15 +100,28 @@ describe('mountBadge', () => {
     badge.remove();
   });
 
+  it('folds the other routes and opens Settings from the profile line', () => {
+    let opened = false;
+    const badge = mountBadge({ ...noop, onOpenSettings: () => (opened = true) });
+    badge.update(toBadgeView(result));
+    const root = badge.host.shadowRoot!;
+    const details = root.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')!.textContent).toBe('Skilled workerNot eligible');
+    (Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Edit') as HTMLButtonElement).click();
+    expect(opened).toBe(true);
+    badge.remove();
+  });
+
   it('shows a loading state until the first result', () => {
-    const badge = mountBadge(() => {});
+    const badge = mountBadge(noop);
     expect(badge.host.shadowRoot!.querySelector('button.badge')!.textContent).toBe('Checking this job…');
     badge.remove();
   });
 
   it('passes a typed salary back', () => {
     let typed = 0;
-    const badge = mountBadge((value) => (typed = value));
+    const badge = mountBadge({ ...noop, onSalary: (value) => (typed = value) });
     badge.update(toBadgeView({ ...result, salaryUsedEur: null, eligibility: null, netPay: null }));
     const root = badge.host.shadowRoot!;
     (root.querySelector('input') as HTMLInputElement).value = '51000';
