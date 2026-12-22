@@ -3,7 +3,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
+import { AppModule, RATE_LIMIT_PER_MINUTE } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 
 describe('API (e2e)', () => {
@@ -17,6 +17,13 @@ describe('API (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('sends security headers and rate limit headers', async () => {
+    const res = await request(app.getHttpServer()).get('/v1/sources').expect(200);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['x-ratelimit-limit']).toBe(String(RATE_LIMIT_PER_MINUTE));
   });
 
   it('GET /health returns ok', async () => {
