@@ -2,7 +2,7 @@
  * Seed data: official sources and the thresholds derived from them.
  *
  * Rule for this file: every threshold names the source it comes from, its legal
- * basis and the date it is valid from. Checked on 2026-12-21; see
+ * basis and the date it is valid from. Checked on 2026-12-22; see
  * docs/data-sources.md at the repo root.
  */
 
@@ -72,6 +72,15 @@ export const sources: SeedSource[] = [
     watched: true,
   },
   {
+    key: 'de-svbezgrv-2027',
+    url: 'https://www.recht.bund.de/bgbl/1/2026/387/VO.html',
+    publisher: 'Federal Ministry of Justice (Bundesgesetzblatt, recht.bund.de)',
+    title: 'Sozialversicherungsrechengrößen-Verordnung 2027 (BGBl. 2026 I Nr. 387 vom 18.12.2026)',
+    kind: 'LAW',
+    language: 'de',
+    watched: false,
+  },
+  {
     key: 'de-bmi-blue-card-2026',
     url: 'https://www.bundesanzeiger.de/pub/publication/REViP4bN6jVdpGxPaiQ/content/REViP4bN6jVdpGxPaiQ/BAnz%20AT%2018.12.2025%20B3.pdf',
     publisher: 'Federal Ministry of the Interior (Bundesanzeiger)',
@@ -128,6 +137,15 @@ export const sources: SeedSource[] = [
     watched: false,
   },
   {
+    key: 'de-bmg-zusatzbeitrag-2027',
+    url: 'https://www.bundesgesundheitsministerium.de/presse/pressemitteilungen/zusatzbeitragssatz-gkv-2027-festgelegt.html',
+    publisher: 'Federal Ministry of Health',
+    title: 'BMG legt durchschnittlichen Zusatzbeitragssatz auf 2,9 Prozent fest (press release, 30 October 2026)',
+    kind: 'NOTICE',
+    language: 'de',
+    watched: false,
+  },
+  {
     key: 'de-drv-beitragssatz',
     url: 'https://www.deutsche-rentenversicherung.de/DRV/DE/Experten/Arbeitgeber-und-Steuerberater/summa-summarum/Lexikon/B/beitragssatz.html',
     publisher: 'Deutsche Rentenversicherung',
@@ -175,6 +193,7 @@ export const sources: SeedSource[] = [
 ];
 
 const PENSION_CEILING_2026 = '101400.00';
+const PENSION_CEILING_2027 = '106200.00';
 
 export const thresholds: SeedThreshold[] = [
   {
@@ -231,6 +250,65 @@ export const thresholds: SeedThreshold[] = [
     legalBasis: '§ 6 Abs. 7 SGB V, Sozialversicherungsrechengrößen-Verordnung 2026',
     note: 'Contribution ceiling for health and long-term care insurance (equals the income limit under § 6 Abs. 7 SGB V)',
     sourceKey: 'de-svbezgrv-2026',
+  },
+
+  // 2027. The ordinance is in force from 2027-01-01. The Blue Card and § 6 BeschV amounts are
+  // derived from its pension ceiling with the percentages in the law, because the Interior
+  // Ministry's 2027 notice is not in the Federal Gazette yet (checked 2026-12-22).
+  {
+    country: 'DE',
+    code: 'DE_PENSION_CEILING',
+    amountEur: PENSION_CEILING_2027,
+    period: 'YEAR',
+    validFrom: '2027-01-01',
+    validTo: '2028-01-01',
+    legalBasis: '§ 5 Abs. 1 Nr. 1 Sozialversicherungsrechengrößen-Verordnung 2027',
+    note: 'Annual contribution ceiling of the general pension insurance (Beitragsbemessungsgrenze)',
+    sourceKey: 'de-svbezgrv-2027',
+  },
+  {
+    country: 'DE',
+    code: 'DE_BLUE_CARD_STANDARD',
+    amountEur: '53100.00',
+    period: 'YEAR',
+    validFrom: '2027-01-01',
+    validTo: '2028-01-01',
+    legalBasis: '§ 18g Abs. 1 Satz 1 AufenthG',
+    note: 'Derived: 50% of the 2027 pension contribution ceiling (106,200 EUR, SVBezGrV 2027). The Interior Ministry notice for 2027 is not published yet',
+    sourceKey: 'de-aufenthg-18g',
+  },
+  {
+    country: 'DE',
+    code: 'DE_BLUE_CARD_REDUCED',
+    amountEur: '48108.60',
+    period: 'YEAR',
+    validFrom: '2027-01-01',
+    validTo: '2028-01-01',
+    legalBasis: '§ 18g Abs. 1 Satz 2 und Abs. 2 AufenthG',
+    note: 'Derived: 45.3% of the 2027 pension contribution ceiling (106,200 EUR, SVBezGrV 2027): shortage occupations, recent graduates, IT specialists without a degree. The Interior Ministry notice for 2027 is not published yet',
+    sourceKey: 'de-aufenthg-18g',
+  },
+  {
+    country: 'DE',
+    code: 'DE_BESCHV_6_EXPERIENCE',
+    amountEur: '47790.00',
+    period: 'YEAR',
+    validFrom: '2027-01-01',
+    validTo: '2028-01-01',
+    legalBasis: '§ 6 Abs. 1 Satz 1 Nr. 2 BeschV',
+    note: 'Derived: 45% of the 2027 pension contribution ceiling (106,200 EUR, SVBezGrV 2027). Not required if the employer is bound by a collective agreement',
+    sourceKey: 'de-beschv-6',
+  },
+  {
+    country: 'DE',
+    code: 'DE_HEALTH_CEILING',
+    amountEur: '76500.00',
+    period: 'YEAR',
+    validFrom: '2027-01-01',
+    validTo: '2028-01-01',
+    legalBasis: '§ 3 Sozialversicherungsrechengrößen-Verordnung 2027 (§ 223 Abs. 4 Satz 2 SGB V)',
+    note: 'Contribution ceiling for health insurance. From 2027 it is set on its own and no longer equals the income limit under § 6 Abs. 7 SGB V (72,900 EUR)',
+    sourceKey: 'de-svbezgrv-2027',
   },
 ];
 
@@ -289,6 +367,16 @@ export const contributionRates: SeedContributionRate[] = [
     legalBasis: '§ 242a Abs. 2 SGB V',
     note: 'Average supplementary rate; each health insurer sets its own',
     sourceKey: 'de-bmg-zusatzbeitrag-2026',
+  },
+  {
+    country: 'DE',
+    code: 'DE_HEALTH_AVG_SUPPLEMENT',
+    ratePercent: '2.9',
+    validFrom: '2027-01-01',
+    validTo: '2028-01-01',
+    legalBasis: '§ 242a Abs. 2 SGB V',
+    note: 'Average supplementary rate; each health insurer sets its own',
+    sourceKey: 'de-bmg-zusatzbeitrag-2027',
   },
   {
     country: 'DE',
