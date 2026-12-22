@@ -58,4 +58,38 @@ describe('API (e2e)', () => {
   it('GET /v1/thresholds rejects a malformed date', async () => {
     await request(app.getHttpServer()).get('/v1/thresholds').query({ on: '31.12.2026' }).expect(400);
   });
+
+  describe('POST /v1/eligibility', () => {
+    const post = (body: object) => request(app.getHttpServer()).post('/v1/eligibility').send(body);
+
+    it('evaluates a senior developer above the standard Blue Card threshold', async () => {
+      const res = await post({
+        annualSalaryEur: 65000,
+        qualification: 'degree',
+        isco08Code: '2512',
+        age: 31,
+        experienceYearsInLastFive: 5,
+        on: '2026-06-01',
+      }).expect(200);
+
+      expect(res.body.evaluatedOn).toBe('2026-06-01');
+      const blueCard = res.body.routes.find((r: { route: string }) => r.route === 'DE_BLUE_CARD');
+      expect(blueCard).toMatchObject({ status: 'ELIGIBLE', requiresAgencyApproval: false });
+      expect(blueCard.thresholds[0]).toMatchObject({ code: 'DE_BLUE_CARD_STANDARD', amountCents: 5070000 });
+    });
+
+    it('returns 422 when no sourced thresholds exist for the date', async () => {
+      await post({ annualSalaryEur: 65000, qualification: 'degree', on: '2025-06-01' }).expect(422);
+    });
+
+    it.each([
+      [{ qualification: 'degree' }],
+      [{ annualSalaryEur: -1, qualification: 'degree' }],
+      [{ annualSalaryEur: 50000, qualification: 'phd' }],
+      [{ annualSalaryEur: 50000, qualification: 'degree', isco08Code: 'dev' }],
+      [{ annualSalaryEur: 50000, qualification: 'degree', unexpected: true }],
+    ])('rejects invalid body %j', async (body) => {
+      await post(body).expect(400);
+    });
+  });
 });
