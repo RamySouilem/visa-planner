@@ -26,5 +26,18 @@ services:
       timeout: 3s
       retries: 10
 
+  # The source watcher. Not started by a plain `docker compose up`; run
+  # `docker compose --profile watcher up -d` after migrating and seeding the database.
+  watcher:
+    profiles: ["watcher"]
+    build: ./workers
+    environment:
+      DATABASE_URL: postgresql://visa:visa@postgres:5432/visa_planner
+      WATCHER_USER_AGENT: visa-planner-watcher (+https://github.com/RamySouilem/visa-planner)
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres-data:

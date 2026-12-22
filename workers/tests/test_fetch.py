@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from visa_workers.fetch import Fetcher, FetchError
@@ -47,4 +48,35 @@ def test_rejects_pdfs(client, pages):
 def test_unreadable_robots_txt_stops_the_fetch(client, pages):
     pages["https://www.gesetze-im-internet.de/robots.txt"] = (503, "text/plain", "busy")
     with pytest.raises(FetchError, match="could not read"):
-        Fetcher(client).fetch(LAW_URL)
+        Fetcher(client, sleep=lambda _: None).fetch(LAW_URL)
+
+
+def test_retries_once_after_a_timeout_and_skips_an_unreachable_host_afterwards():
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        raise httpx.ConnectTimeout("timed out", request=request)
+
+    pauses: list[float] = []
+    fetcher = Fetcher(httpx.Client(transport=httpx.MockTransport(handler)), sleep=pauses.append)
+    with pytest.raises(FetchError, match="timed out"):
+        fetcher.fetch(LAW_URL)
+    with pytest.raises(FetchError, match="timed out"):
+        fetcher.fetch("https://www.gesetze-im-internet.de/sgb_5/__241.html")
+    assert calls == ["https://www.gesetze-im-internet.de/robots.txt"] * 2
+    assert pauses == [5.0]
+
+
+def test_a_retry_that_succeeds_fetches_the_page(client, pages):
+    attempts = {"n": 0}
+    original = client._transport.handle_request
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == LAW_URL and attempts["n"] == 0:
+            attempts["n"] += 1
+            return httpx.Response(503, text="busy")
+        return original(request)
+
+    client._transport.handle_request = flaky
+    assert Fetcher(client, sleep=lambda _: None).fetch(LAW_URL).status == 200

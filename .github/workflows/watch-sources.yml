@@ -1,26 +1,16 @@
 name: Watch official sources
 
-# Daily check of every watched official source. Free: it runs on GitHub-hosted runners and
-# alerts by opening issues with the built-in GITHUB_TOKEN.
-#
-# - Scheduled runs need the repository variable WATCHER_ENABLED=true and the secret DATABASE_URL
-#   (the database that keeps the snapshots, planned on Neon's free plan in M6).
-# - Without DATABASE_URL, a manual run uses a throwaway PostgreSQL with the seed and only checks
-#   that every source can be fetched and read (dry run, no issues).
+# A manual check that every watched source can be fetched and read, on a throwaway database with
+# the seed. It stores nothing and opens no issues. The real watcher runs on your machine
+# (docker compose --profile watcher up -d), because gesetze-im-internet.de refuses connections
+# from many GitHub-hosted runners: in 2 of 3 runs on 2026-12-22 every connection timed out, with
+# curl and httpx alike, while the same run reached the other publishers.
 
 on:
-  schedule:
-    - cron: "17 5 * * *" # 05:17 UTC daily
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "Fetch and read only: store nothing, open no issues"
-        type: boolean
-        default: true
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: watch-sources
@@ -29,7 +19,6 @@ concurrency:
 jobs:
   watch:
     name: Watch sources
-    if: github.event_name == 'workflow_dispatch' || vars.WATCHER_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -46,34 +35,20 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
-    env:
-      HAS_DATABASE: ${{ secrets.DATABASE_URL != '' }}
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Pick the database
-        env:
-          SECRET_DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          if [ "$HAS_DATABASE" = "true" ]; then
-            echo "DATABASE_URL=$SECRET_DATABASE_URL" >> "$GITHUB_ENV"
-          else
-            # Throwaway CI database, not a secret.
-            echo "DATABASE_URL=postgresql://visa:visa@localhost:5432/visa_planner" >> "$GITHUB_ENV"
-            echo "DRY_RUN=true" >> "$GITHUB_ENV"
-          fi
-
-      - name: Set up the throwaway database
-        if: env.HAS_DATABASE != 'true'
+      - name: Set up pnpm
         uses: pnpm/action-setup@v6
-      - if: env.HAS_DATABASE != 'true'
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - if: env.HAS_DATABASE != 'true'
+      - name: Throwaway database with the seed
         working-directory: apps/api
+        env:
+          # Throwaway CI database, not a secret.
+          DATABASE_URL: postgresql://visa:visa@localhost:5432/visa_planner
         run: |
           pnpm install --frozen-lockfile
           pnpm db:deploy
@@ -83,19 +58,8 @@ jobs:
       - working-directory: workers
         run: uv sync --locked
 
-      - name: Make sure the alert label exists
-        if: env.DRY_RUN != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh label create source-change --color d93f0b --description "An official source changed" --force
-
-      - name: Run the watcher
+      - name: Fetch and read every source (dry run)
         working-directory: workers
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$DRY_RUN" = "true" ]; then
-            uv run python -m visa_workers.watch --dry-run
-          else
-            uv run python -m visa_workers.watch --github-issues
-          fi
+          DATABASE_URL: postgresql://visa:visa@localhost:5432/visa_planner
+        run: uv run python -m visa_workers.watch --dry-run

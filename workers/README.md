@@ -16,7 +16,8 @@ content changes. A human reviews every alert before any threshold in the databas
 4. Normalizes the text and compares its SHA-256 with the last snapshot (`fingerprint.py`). The
    first snapshot of a source is stored without an alert.
 5. On a change, stores the new snapshot and a `source_changes` row (status `OPEN`) with a short
-   diff that lists new numbers, then opens a GitHub issue labelled `source-change`.
+   diff that lists new numbers, then prints the alert (or opens a GitHub issue labelled
+   `source-change` with `--github-issues`).
 
 ## Running it
 
@@ -31,17 +32,23 @@ uv run python -m visa_workers.watch --only de-aufenthg-18g
 `--github-issues` opens issues instead of printing; it needs `GITHUB_REPOSITORY` and
 `GITHUB_TOKEN`, which GitHub Actions provides.
 
-## Schedule
+## Daily schedule on your machine
 
-[`.github/workflows/watch-sources.yml`](../.github/workflows/watch-sources.yml) runs daily at
-05:17 UTC, free on GitHub-hosted runners. Scheduled runs start once the repository has:
+The watcher runs in docker compose. Migrate and seed the database once (see the root README), then:
 
-- the variable `WATCHER_ENABLED` set to `true`, and
-- the secret `DATABASE_URL`, pointing at the database that keeps the snapshots (Neon's free plan,
-  set up with M6).
+```bash
+docker compose --profile watcher up -d --build   # checks every source now, then every 24 hours
+docker compose logs -f watcher                   # alerts and errors appear here
+```
 
-Until then, a manual run (Actions → Watch official sources → Run workflow) uses a throwaway
-database with the seed and only checks that every source can be fetched and read.
+Each run prints a line per alert with the diff and the review checklist, and every change is
+also a `source_changes` row with status `OPEN`. To get GitHub issues instead, run it with
+`--github-issues` and set `GITHUB_REPOSITORY` and `GITHUB_TOKEN` (a token with `issues: write`).
+
+It runs locally on purpose: gesetze-im-internet.de refuses connections from many GitHub-hosted
+runners (every connection timed out in 2 of 3 test runs on 2026-12-22). The manual workflow
+[`.github/workflows/watch-sources.yml`](../.github/workflows/watch-sources.yml) stays as a dry-run
+check for the other publishers.
 
 ## Checks
 
