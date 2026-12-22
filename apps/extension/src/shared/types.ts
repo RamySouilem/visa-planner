@@ -1,3 +1,4 @@
+import type { Theme } from './theme';
 import type { IscoGuess } from './isco';
 import type { JobInfo } from './job';
 
@@ -10,6 +11,7 @@ export interface Profile {
   hasChildren: boolean;
   /** Base URL of the Visa Planner API. */
   apiBaseUrl: string;
+  theme: Theme;
 }
 
 export const DEFAULT_PROFILE: Profile = {
@@ -20,6 +22,7 @@ export const DEFAULT_PROFILE: Profile = {
   age: 30,
   hasChildren: false,
   apiBaseUrl: 'http://localhost:3000',
+  theme: 'system',
 };
 
 export type RouteStatus = 'ELIGIBLE' | 'LIKELY' | 'NOT_ELIGIBLE' | 'UNKNOWN';

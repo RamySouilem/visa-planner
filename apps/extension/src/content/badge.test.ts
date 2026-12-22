@@ -113,6 +113,15 @@ describe('mountBadge', () => {
     badge.remove();
   });
 
+  it('follows the system theme until one is chosen', () => {
+    const badge = mountBadge(noop);
+    const wrap = badge.host.shadowRoot!.querySelector('.wrap') as HTMLElement;
+    expect(wrap.dataset.theme).toBe('system');
+    badge.setTheme('contrast');
+    expect(wrap.dataset.theme).toBe('contrast');
+    badge.remove();
+  });
+
   it('shows a loading state until the first result', () => {
     const badge = mountBadge(noop);
     expect(badge.host.shadowRoot!.querySelector('button.badge')!.textContent).toBe('Checking this job…');

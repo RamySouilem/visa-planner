@@ -1,4 +1,6 @@
 import { extractJob, type JobInfo } from '../shared/job';
+import { loadProfile } from '../shared/profile';
+import type { Theme } from '../shared/theme';
 import type { CheckRequest, CheckResponse } from '../shared/types';
 import { mountBadge, type BadgeHandle } from './badge';
 import { detectJobSite, PAGE_SELECTORS } from './sites';
@@ -7,6 +9,7 @@ import { LOADING_VIEW, toBadgeView } from './view';
 let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
 let current: { job: JobInfo; salaryOverrideEur?: number } | null = null;
+let theme: Theme = 'system';
 
 async function check(job: JobInfo, salaryOverrideEur?: number) {
   current = { job, salaryOverrideEur };
@@ -40,6 +43,7 @@ function scan() {
     onSalary: (salary) => void check(job, salary),
     onOpenSettings: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-settings' }),
   });
+  badge.setTheme(theme);
   void check(job);
 }
 
@@ -51,7 +55,14 @@ new MutationObserver(() => {
 }).observe(document.body, { childList: true, subtree: true });
 scan();
 
-// Saving the profile in Settings rechecks the ad that is open.
+async function applyTheme() {
+  theme = (await loadProfile()).theme;
+  badge?.setTheme(theme);
+}
+
+// Saving in Settings restyles the badge and rechecks the ad that is open.
 chrome.storage.onChanged.addListener(() => {
+  void applyTheme();
   if (current) void check(current.job, current.salaryOverrideEur);
 });
+void applyTheme();

@@ -87,7 +87,8 @@ tag `extension-v<version>`; the
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
 4. The badge shows the most favourable route and the monthly net pay. Clicking it opens a panel
    with that route's reasons, net pay and rent, the other routes, and the official sources. If the
-   ad has no salary, you can type one. The badge and popup follow the system light or dark theme.
+   ad has no salary, you can type one. Settings has a theme picker (System, Light, Dark, Dim and
+   High contrast); System, the default, follows the operating system's light or dark mode.
 
 On first install the extension opens Settings (the same form as the popup) so checks use your own
 background, and the panel shows which profile each result is for, with a link back to Settings.

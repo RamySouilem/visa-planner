@@ -1,23 +1,13 @@
+import { THEME_CSS, type Theme } from '../shared/theme';
 import { LOADING_VIEW, type BadgeView } from './view';
 
 const STYLE = `
   :host { all: initial; }
+  ${THEME_CSS}
   .wrap {
-    --surface: #fff; --raised: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
-    --accent: #0969da; --button: #0969da; --ring: #0969da; --shadow: 0 2px 6px rgb(31 35 40 / .12), 0 12px 32px rgb(31 35 40 / .16);
-    --green: #1a7f37; --green-bg: #dafbe1; --amber: #9a6700; --amber-bg: #fff8c5;
-    --red: #d1242f; --red-bg: #ffebe9; --grey: #59636e; --grey-bg: #eff2f5;
     position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
     display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
     font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text);
-  }
-  @media (prefers-color-scheme: dark) {
-    .wrap {
-      --surface: #151b23; --raised: #212830; --text: #f0f6fc; --muted: #9198a1; --line: #3d444d;
-      --accent: #4493f8; --button: #1f6feb; --ring: #4493f8; --shadow: 0 0 0 1px #3d444d, 0 12px 32px rgb(1 4 9 / .6);
-      --green: #3fb950; --green-bg: rgb(46 160 67 / .16); --amber: #d29922; --amber-bg: rgb(187 128 9 / .18);
-      --red: #f85149; --red-bg: rgb(248 81 73 / .16); --grey: #9198a1; --grey-bg: rgb(110 118 129 / .2);
-    }
   }
   [data-tone="green"] { --tone: var(--green); --tone-bg: var(--green-bg); }
   [data-tone="amber"] { --tone: var(--amber); --tone-bg: var(--amber-bg); }
@@ -123,6 +113,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string | null,
 export interface BadgeHandle {
   host: HTMLElement;
   update(view: BadgeView): void;
+  setTheme(theme: Theme): void;
   remove(): void;
 }
 
@@ -141,6 +132,7 @@ export function mountBadge(actions: BadgeActions, doc: Document = document): Bad
   const style = doc.createElement('style');
   style.textContent = STYLE;
   const wrap = el('div', null, 'wrap');
+  wrap.dataset.theme = 'system';
   const panel = el('div', null, 'panel');
   panel.id = 'panel';
   panel.hidden = true;
@@ -178,7 +170,7 @@ export function mountBadge(actions: BadgeActions, doc: Document = document): Bad
   root.append(style, wrap);
   doc.body.append(host);
   update(LOADING_VIEW);
-  return { host, update, remove: () => host.remove() };
+  return { host, update, setTheme: (theme) => (wrap.dataset.theme = theme), remove: () => host.remove() };
 }
 
 function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void): Node[] {
