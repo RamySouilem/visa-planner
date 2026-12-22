@@ -75,8 +75,9 @@ insurance split, and allowances for children.
 
 The 2027 ordinance raises the BBG to 106,200 EUR, which would give 53,100 EUR (standard) and
 48,108.60 EUR (reduced) for the Blue Card. As of 2026-12-21 the Interior Ministry notice for 2027 is
-not yet in the Federal Gazette, so these values are not seeded. Catching that notice is the first
-job of the watcher worker.
+not yet in the Federal Gazette, so these values are not seeded. The watcher only sees changes to
+pages it already knows, and a new Federal Gazette notice has no predictable URL, so this one is
+checked by hand.
 
 ## Explanations for users
 
