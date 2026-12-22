@@ -69,6 +69,13 @@ jobs:
       - run: pnpm db:deploy
       - run: pnpm db:seed
       - run: pnpm test:e2e
+      # The watcher writes the same tables, so its store tests run against this schema too.
+      - uses: astral-sh/setup-uv@v7
+      - name: Watcher store tests (PostgreSQL)
+        working-directory: workers
+        run: |
+          uv sync --locked
+          uv run pytest tests/test_postgres_store.py
 
   python:
     name: Python (workers)
