@@ -1,4 +1,5 @@
-import { runCheck } from './check';
+import { ResponseCache } from './cache';
+import { apiCache, runCheck } from './check';
 import { DEFAULT_PROFILE } from './types';
 
 const job = {
@@ -17,6 +18,8 @@ function fakeFetch() {
 }
 
 describe('runCheck', () => {
+  beforeEach(() => apiCache.clear());
+
   it('sends the lower salary, the guessed ISCO code and the profile to the API', async () => {
     const { fn, calls } = fakeFetch();
     const result = await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, fn);
@@ -67,5 +70,30 @@ describe('runCheck', () => {
     await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, fn);
     expect(signals).toHaveLength(3);
     expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+  });
+
+  it('reuses answers for the same ad and only asks for rent once when the salary changes', async () => {
+    const { fn, calls } = fakeFetch();
+    const cache = new ResponseCache();
+    await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, fn, cache);
+    await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, fn, cache);
+    expect(calls).toHaveLength(3);
+
+    await runCheck({ type: 'visa-planner/check', job, salaryOverrideEur: 70_000 }, DEFAULT_PROFILE, fn, cache);
+    expect(calls.map((c) => c.url.replace(/\?.*/, ''))).toEqual([
+      'http://localhost:3000/v1/rent',
+      'http://localhost:3000/v1/eligibility',
+      'http://localhost:3000/v1/net-pay',
+      'http://localhost:3000/v1/eligibility',
+      'http://localhost:3000/v1/net-pay',
+    ]);
+  });
+
+  it('asks again after a profile change', async () => {
+    const { fn, calls } = fakeFetch();
+    const cache = new ResponseCache();
+    await runCheck({ type: 'visa-planner/check', job }, DEFAULT_PROFILE, fn, cache);
+    await runCheck({ type: 'visa-planner/check', job }, { ...DEFAULT_PROFILE, age: 40 }, fn, cache);
+    expect(calls.filter((c) => c.url.endsWith('/v1/eligibility'))).toHaveLength(2);
   });
 });
