@@ -108,6 +108,10 @@ you save it.
 | `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
 | `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used |
 
+Every response carries security headers ([helmet](https://helmetjs.github.io/)). `/v1` routes are rate
+limited per client IP to `RATE_LIMIT_PER_MINUTE` requests a minute (120 by default) and answer 429
+above it; the health routes are not limited.
+
 Example:
 
 ```bash
