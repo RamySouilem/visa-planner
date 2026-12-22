@@ -5,3 +5,13 @@ onlyBuiltDependencies:
   - '@prisma/engines'
   - esbuild
   - prisma
+
+# Security fixes for transitive dependencies of the Prisma CLI, which pins exact versions.
+# Remove each once a Prisma release ships the patched version.
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS), via @prisma/config
+  effect: ^3.22.1
+  # GHSA-f763-mv98-7rv9 (SQL injection, MySQL only), via prisma
+  mysql2: ^3.25.0
+  # GHSA-3924-r96c-gp9w (cache-key bypass, low), via @nestjs/cli
+  minimatch@11: ^11.0.10

@@ -80,3 +80,17 @@ def test_a_retry_that_succeeds_fetches_the_page(client, pages):
 
     client._transport.handle_request = flaky
     assert Fetcher(client, sleep=lambda _: None).fetch(LAW_URL).status == 200
+
+
+def test_rejects_a_redirect_to_http(pages):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == LAW_URL:
+            return httpx.Response(301, headers={"location": "http://example.com/x.html"})
+        if request.url.scheme == "http":
+            return httpx.Response(200, headers={"content-type": "text/html"}, text="<p>x</p>")
+        status, content_type, body = pages[str(request.url)]
+        return httpx.Response(status, headers={"content-type": content_type}, text=body)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+    with pytest.raises(FetchError, match=r"redirected to http://example\.com"):
+        Fetcher(client).fetch(LAW_URL)

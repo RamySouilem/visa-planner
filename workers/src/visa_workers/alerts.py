@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -39,10 +40,15 @@ class ChangeAlert:
                 " `workers/src/visa_workers/extract.py`.",
                 "",
             ]
+        # The diff is text from a web page: a fence longer than any backtick run in it keeps that
+        # text from closing the code block and being rendered as Markdown (links, @mentions).
+        fence = "`" * max(
+            3, 1 + max((len(run) for run in re.findall(r"`+", self.summary)), default=0)
+        )
         lines += [
-            "```diff",
+            f"{fence}diff",
             self.summary,
-            "```",
+            fence,
             "",
             "Review checklist:",
             "- [ ] Read the change on the official page",

@@ -87,3 +87,9 @@ def test_github_notifier_opens_a_labelled_issue():
     assert payload["labels"] == ["source-change"]
     assert "```diff\n+ new\n```" in payload["body"]
     assert "page layout may have changed" in payload["body"]
+
+
+def test_alert_body_keeps_backticks_from_the_page_inside_the_code_block():
+    summary = "+ ```\n+ [click](https://example.com) @someone"
+    body = ChangeAlert(source=SOURCE, summary=summary, change_id="c1", extracted_from="region").body
+    assert f"````diff\n{summary}\n````\n" in body

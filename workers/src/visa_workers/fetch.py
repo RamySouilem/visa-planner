@@ -83,6 +83,9 @@ class Fetcher:
         res = self._get_with_retry(url)
         if isinstance(res, str):
             raise FetchError(f"{url}: {res}")
+        # Redirects are followed, so check where the page actually came from.
+        if res.url.scheme != "https":
+            raise FetchError(f"{url} redirected to {res.url}; only https sources are fetched")
         content_type = res.headers.get("content-type", "").split(";")[0].strip().lower()
         if res.status_code != 200:
             raise FetchError(f"{url} answered HTTP {res.status_code}")
