@@ -1,0 +1,101 @@
+name: Watch official sources
+
+# Daily check of every watched official source. Free: it runs on GitHub-hosted runners and
+# alerts by opening issues with the built-in GITHUB_TOKEN.
+#
+# - Scheduled runs need the repository variable WATCHER_ENABLED=true and the secret DATABASE_URL
+#   (the database that keeps the snapshots, planned on Neon's free plan in M6).
+# - Without DATABASE_URL, a manual run uses a throwaway PostgreSQL with the seed and only checks
+#   that every source can be fetched and read (dry run, no issues).
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # 05:17 UTC daily
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Fetch and read only: store nothing, open no issues"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: watch-sources
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Watch sources
+    if: github.event_name == 'workflow_dispatch' || vars.WATCHER_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: visa
+          POSTGRES_PASSWORD: visa
+          POSTGRES_DB: visa_planner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U visa -d visa_planner"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      HAS_DATABASE: ${{ secrets.DATABASE_URL != '' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pick the database
+        env:
+          SECRET_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ "$HAS_DATABASE" = "true" ]; then
+            echo "DATABASE_URL=$SECRET_DATABASE_URL" >> "$GITHUB_ENV"
+          else
+            # Throwaway CI database, not a secret.
+            echo "DATABASE_URL=postgresql://visa:visa@localhost:5432/visa_planner" >> "$GITHUB_ENV"
+            echo "DRY_RUN=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up the throwaway database
+        if: env.HAS_DATABASE != 'true'
+        uses: pnpm/action-setup@v6
+      - if: env.HAS_DATABASE != 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: env.HAS_DATABASE != 'true'
+        working-directory: apps/api
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm db:deploy
+          pnpm db:seed
+
+      - uses: astral-sh/setup-uv@v7
+      - working-directory: workers
+        run: uv sync --locked
+
+      - name: Make sure the alert label exists
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh label create source-change --color d93f0b --description "An official source changed" --force
+
+      - name: Run the watcher
+        working-directory: workers
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            uv run python -m visa_workers.watch --dry-run
+          else
+            uv run python -m visa_workers.watch --github-issues
+          fi

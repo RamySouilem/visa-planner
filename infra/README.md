@@ -7,8 +7,9 @@ Planned in milestone M6. The target is 0 EUR a month, so only AWS always-free of
 
 - An AWS Budgets alarm at 0.01 USD of actual spend (credits excluded), created first
 - IAM role for GitHub Actions through OIDC, so the repository never holds AWS keys
-- The API and the watcher as Lambda functions (zip packages, no VPC, function URL instead of
-  API Gateway), SQS for jobs, EventBridge Scheduler for the daily run
+- The API as a Lambda function (zip package, no VPC, function URL instead of API Gateway)
+- The source watcher runs on a GitHub Actions schedule instead of Lambda, so it needs no AWS
+  resources (see `workers/README.md`)
 - PostgreSQL on Neon's free plan, outside AWS
 
 Not used because they bill monthly: RDS, ElastiCache, ECS/Fargate, ECR, NAT gateways, load
