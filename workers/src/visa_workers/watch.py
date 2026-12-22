@@ -74,14 +74,13 @@ def watch_sources(
             report.unchanged.append(source.key)
             continue
 
-        snapshot_id = store.add_snapshot(
-            source.id, page.status, check.current, normalize_lines(text)
-        )
+        lines = normalize_lines(text)
+        snapshot_id = store.add_snapshot(source.id, page.status, check.current, lines)
         if previous is None:
             report.first_snapshots.append(source.key)
             continue
 
-        summary = summarize_diff(previous.extracted_text, normalize_lines(text))
+        summary = summarize_diff(previous.extracted_text, lines)
         change_id = store.add_change(source.id, previous.id, snapshot_id, summary)
         notifier.send(
             ChangeAlert(source=source, summary=summary, change_id=change_id, extracted_from=scope)
