@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { loadProfile, saveProfile } from '../shared/profile';
+import { THEMES } from '../shared/theme';
 import { DEFAULT_PROFILE, type Profile } from '../shared/types';
 
 type Status = { kind: 'ok' | 'error'; text: string } | null;
@@ -27,6 +28,11 @@ export function App() {
       void ping(p.apiBaseUrl).then(setApi);
     });
   }, []);
+
+  // Preview the theme as soon as it is picked; it is stored with Save like the rest.
+  useEffect(() => {
+    document.documentElement.dataset.theme = profile.theme;
+  }, [profile.theme]);
 
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => {
     setStatus(null);
@@ -90,6 +96,22 @@ export function App() {
             Children
             <input type="checkbox" checked={profile.hasChildren} onChange={(e) => set('hasChildren', e.target.checked)} />
           </label>
+        </fieldset>
+        <fieldset>
+          <legend>Theme</legend>
+          <div className="themes">
+            {THEMES.map((t) => (
+              <label key={t.value} className="theme">
+                <input type="radio" name="theme" value={t.value} checked={profile.theme === t.value} onChange={() => set('theme', t.value)} />
+                <span className="swatch" data-theme={t.value} aria-hidden="true">
+                  <span className="ink" />
+                  <span className="accent" />
+                  <span className="status" />
+                </span>
+                <span className="name">{t.label}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
         <fieldset>
           <legend>API</legend>

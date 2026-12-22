@@ -1,6 +1,7 @@
 {
   "name": "visa-planner",
   "private": true,
+  "license": "MIT",
   "description": "Visa and relocation planner for non-EU developers moving to Europe",
   "packageManager": "pnpm@10.28.0",
   "engines": {

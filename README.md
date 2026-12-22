@@ -5,7 +5,7 @@ StepStone and a browser badge tells you whether the job qualifies for an EU Blue
 work permit, what you would take home each month after tax, and what rent costs in that city.
 Every rule and threshold links to the official source it comes from.
 
-**Status:** V1 done, Germany only. Runs locally.
+**Status:** V1 done for Germany ([extension 0.2.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.2.0)). Runs locally.
 
 ## Architecture
 
@@ -87,7 +87,8 @@ tag `extension-v<version>`; the
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
 4. The badge shows the most favourable route and the monthly net pay. Clicking it opens a panel
    with that route's reasons, net pay and rent, the other routes, and the official sources. If the
-   ad has no salary, you can type one. The badge and popup follow the system light or dark theme.
+   ad has no salary, you can type one. Settings has a theme picker (System, Light, Dark, Dim and
+   High contrast); System, the default, follows the operating system's light or dark mode.
 
 On first install the extension opens Settings (the same form as the popup) so checks use your own
 background, and the panel shows which profile each result is for, with a link back to Settings.
@@ -153,3 +154,7 @@ routes and the official sources:
 
 This tool gives an estimate to help you plan. It is not legal or tax advice; the immigration
 authority and the Federal Employment Agency make the decision.
+
+## License
+
+[MIT](LICENSE)
