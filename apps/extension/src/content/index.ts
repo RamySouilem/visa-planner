@@ -2,13 +2,14 @@ import { extractJob, type JobInfo } from '../shared/job';
 import type { CheckRequest, CheckResponse } from '../shared/types';
 import { mountBadge, type BadgeHandle } from './badge';
 import { detectJobSite, PAGE_SELECTORS } from './sites';
-import { toBadgeView } from './view';
+import { LOADING_VIEW, toBadgeView } from './view';
 
 let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
 
 async function check(job: JobInfo, salaryOverrideEur?: number) {
   const request: CheckRequest = { type: 'visa-planner/check', job, ...(salaryOverrideEur ? { salaryOverrideEur } : {}) };
+  badge?.update(LOADING_VIEW);
   let response: CheckResponse;
   try {
     response = (await chrome.runtime.sendMessage(request)) as CheckResponse;

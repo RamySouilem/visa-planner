@@ -3,14 +3,10 @@ import type { CheckRequest, CheckResponse, EligibilityResponse, NetPayResponse, 
 
 type Fetch = typeof fetch;
 
-async function postJson<T>(fetchFn: Fetch, url: string, body: unknown): Promise<T> {
-  const res = await fetchFn(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
-  return (await res.json()) as T;
-}
-
-async function getJson<T>(fetchFn: Fetch, url: string): Promise<T> {
-  const res = await fetchFn(url);
+/** GET without a body, POST with one. */
+async function json<T>(fetchFn: Fetch, url: string, body?: unknown): Promise<T> {
+  const init = body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+  const res = await fetchFn(url, init);
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return (await res.json()) as T;
 }
@@ -23,7 +19,7 @@ export async function runCheck(request: CheckRequest, profile: Profile, fetchFn:
 
   try {
     const rentPromise = request.job.location
-      ? getJson<RentResponse>(fetchFn, `${base}/v1/rent?location=${encodeURIComponent(request.job.location)}`)
+      ? json<RentResponse>(fetchFn, `${base}/v1/rent?location=${encodeURIComponent(request.job.location)}`)
       : Promise.resolve(null);
 
     if (salary === null) {
@@ -32,7 +28,7 @@ export async function runCheck(request: CheckRequest, profile: Profile, fetchFn:
 
     const annualSalaryEur = Math.round(salary * 100) / 100;
     const [eligibility, netPay, rent] = await Promise.all([
-      postJson<EligibilityResponse>(fetchFn, `${base}/v1/eligibility`, {
+      json<EligibilityResponse>(fetchFn, `${base}/v1/eligibility`, {
         annualSalaryEur,
         qualification: profile.qualification,
         ...(isco ? { isco08Code: isco.code } : {}),
@@ -41,7 +37,7 @@ export async function runCheck(request: CheckRequest, profile: Profile, fetchFn:
         itExperienceYearsInLastSeven: profile.itExperienceYearsInLastSeven,
         age: profile.age,
       }),
-      postJson<NetPayResponse>(fetchFn, `${base}/v1/net-pay`, {
+      json<NetPayResponse>(fetchFn, `${base}/v1/net-pay`, {
         annualSalaryEur,
         hasChildren: profile.hasChildren,
         age: profile.age,

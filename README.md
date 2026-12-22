@@ -5,7 +5,7 @@ StepStone and a browser badge tells you whether the job qualifies for an EU Blue
 work permit, what you would take home each month after tax, and what rent costs in that city.
 Every rule and threshold links to the official source it comes from.
 
-**Status:** V1 in progress, Germany only. Runs locally.
+**Status:** V1 done, Germany only. Runs locally.
 
 ## Architecture
 
@@ -33,10 +33,9 @@ flowchart LR
 - **It runs locally and costs nothing.** The database and the watcher run in docker compose and the
   API runs with Node. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
   later, and `infra/` already holds its Terraform skeleton, checked in CI.
-- **The watcher never changes a number by itself.** It detects that an official page changed and
-  opens an issue; a person reviews the change and adds the new row.
-- **The watcher runs on your machine.** `docker compose --profile watcher up -d` starts it; it checks
-  every source once a day and prints alerts in its log. See [workers/README.md](workers/README.md).
+- **The watcher never changes a number by itself.** `docker compose --profile watcher up -d` starts
+  it; once a day it checks every official page and logs an alert when one changed. A person reviews
+  the change and adds the new row. See [workers/README.md](workers/README.md).
 
 ## Repository layout
 
@@ -86,8 +85,9 @@ tag `extension-v<version>`; the
    `src/shared/isco.ts`) and uses the lower end of the salary range.
 3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
-4. The badge shows the best route and the monthly net pay; clicking it shows each route's
-   reasons and the official sources. If the ad has no salary, you can type one.
+4. The badge shows the most favourable route and the monthly net pay. Clicking it opens a panel
+   with that route's reasons, net pay and rent, the other routes, and the official sources. If the
+   ad has no salary, you can type one. The badge and popup follow the system light or dark theme.
 
 The API address defaults to `http://localhost:3000`; another address asks for that host's
 permission when you save it in the popup.
@@ -129,18 +129,19 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M4 Extension badge on LinkedIn and StepStone
 - [x] M5 Python watcher with change alerts
 - [x] M6 Run everything locally: the watcher on a daily schedule in docker compose
-- [ ] M7 Screenshots, demo and extension zip on GitHub Releases
+- [x] M7 Screenshots, demo and extension zip on GitHub Releases
 
 Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget alarm), more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
 
 ## Screenshots
 
-Demo on two sample job pages with the API running locally: the badge on an ad with a salary,
-its detail panel, then an ad without a salary where you type one in.
+Demo on two sample job pages, with API answers taken from a local run: the badge on an ad with a
+salary, its panel, then an ad without a salary where you type one in.
 
 ![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
 
-The detail panel lists each route's reasons, the rent estimate and the official sources:
+The panel leads with the most favourable route and its reasons, then net pay, rent, the other
+routes and the official sources:
 
 ![Visa Planner badge on a job ad](docs/screenshots/extension-badge.png)
 
