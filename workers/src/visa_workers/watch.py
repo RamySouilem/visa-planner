@@ -27,6 +27,25 @@ class WatchReport:
     unchanged: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    # key → which part of the page the text came from and its length, for checking selectors
+    read: dict[str, str] = field(default_factory=dict)
+
+    def markdown(self) -> str:
+        lines = [
+            "| Source | Result | Text read from |",
+            "| --- | --- | --- |",
+        ]
+        for label, keys in (
+            ("first snapshot", self.first_snapshots),
+            ("unchanged", self.unchanged),
+            ("changed", self.changed),
+        ):
+            lines += [f"| `{key}` | {label} | {self.read.get(key, '')} |" for key in keys]
+        lines += [
+            f"| `{e.split(':', 1)[0]}` | error: {e.split(':', 1)[1].strip()} | |"
+            for e in self.errors
+        ]
+        return "\n".join(lines) + "\n"
 
 
 def watch_sources(
@@ -46,6 +65,7 @@ def watch_sources(
             report.errors.append(f"{source.key}: no text found on the page")
             continue
 
+        report.read[source.key] = f"{scope}, {len(text)} characters"
         previous = store.latest_snapshot(source.id)
         check = check_for_change(previous.content_hash if previous else None, text)
         if previous is not None and not check.changed:
@@ -121,6 +141,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     for error in report.errors:
         print(f"error: {error}", file=sys.stderr)
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as summary:
+            summary.write("## Official sources\n\n" + report.markdown())
     checked = len(report.first_snapshots) + len(report.unchanged) + len(report.changed)
     return 1 if report.errors and checked == 0 else 0
 
