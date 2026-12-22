@@ -4,8 +4,6 @@ export interface JobInfo {
   title: string;
   location: string | null;
   salary: ParsedSalary | null;
-  /** Where the data came from, shown in the panel for transparency. */
-  extractedFrom: 'json-ld' | 'page';
 }
 
 type Json = Record<string, unknown>;
@@ -71,7 +69,7 @@ export function extractFromJsonLd(doc: Document): JobInfo | null {
     const posting = findJobPosting(data);
     const title = posting ? str(posting.title) : null;
     if (posting && title) {
-      return { title, location: locationFromJsonLd(posting), salary: salaryFromJsonLd(posting), extractedFrom: 'json-ld' };
+      return { title, location: locationFromJsonLd(posting), salary: salaryFromJsonLd(posting) };
     }
   }
   return null;
@@ -103,7 +101,6 @@ export function extractFromPage(doc: Document, selectors: PageSelectors): JobInf
     title,
     location: textOf(doc, selectors.location),
     salary: salaryText ? parseSalaryText(salaryText) : null,
-    extractedFrom: 'page',
   };
 }
 
