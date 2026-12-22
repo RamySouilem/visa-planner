@@ -148,3 +148,7 @@ The detail panel lists each route's reasons, the rent estimate and the official 
 
 This tool gives an estimate to help you plan. It is not legal or tax advice; the immigration
 authority and the Federal Employment Agency make the decision.
+
+## License
+
+[MIT](LICENSE)
