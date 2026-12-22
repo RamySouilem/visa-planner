@@ -28,6 +28,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Build the API image
+        run: docker build --file apps/api/Dockerfile --tag visa-api .
       - name: Upload extension build
         uses: actions/upload-artifact@v7
         with:
