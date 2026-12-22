@@ -1,0 +1,14 @@
+name: diag-tmp
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -4 -s -o /dev/null -w "v4 %{http_code} %{time_total}\n" --max-time 25 https://www.gesetze-im-internet.de/robots.txt || echo "v4 failed $?"
+          curl -6 -s -o /dev/null -w "v6 %{http_code} %{time_total}\n" --max-time 25 https://www.gesetze-im-internet.de/robots.txt || echo "v6 failed $?"
+          curl -s -o /dev/null -w "page %{http_code} %{time_total}\n" --max-time 25 -A "visa-planner-watcher (+https://github.com/RamySouilem/visa-planner)" https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html || echo "page failed $?"
+          curl -s -o /dev/null -w "browser-ua %{http_code} %{time_total}\n" --max-time 25 -A "Mozilla/5.0" https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html || echo "browser failed $?"
+          curl -s -o /dev/null -w "neuris %{http_code} %{time_total}\n" --max-time 25 https://testphase.rechtsinformationen.bund.de/ || echo "neuris failed $?"
+          getent ahosts www.gesetze-im-internet.de | head -3
