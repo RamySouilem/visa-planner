@@ -1,7 +1,7 @@
 # Data sources (Germany)
 
 Rule for this project: no number goes into the code or the database without an official source and
-a valid-from date. This page lists the sources used for V1. Last checked: 2026-12-21.
+a valid-from date. This page lists the sources used for V1. Last checked: 2026-12-22.
 
 ## How the thresholds are derived
 
@@ -71,15 +71,39 @@ The flat sizes in the estimate (40 m² and 60 m²) are our own assumption.
 Not modelled yet: church tax, tax classes other than I, private health insurance, Saxony's care
 insurance split, and allowances for children.
 
-## Pending: 2027
+## 2027
 
-The 2027 ordinance raises the BBG to 106,200 EUR, which would give 53,100 EUR (standard) and
-48,108.60 EUR (reduced) for the Blue Card. As of 2026-12-21 the Interior Ministry notice for 2027 is
-not yet in the Federal Gazette, so these values are not seeded. The watcher only sees changes to
-pages it already knows, and a new Federal Gazette notice has no predictable URL, so this one is
-checked by hand.
+The [Sozialversicherungsrechengrößen-Verordnung 2027](https://www.recht.bund.de/bgbl/1/2026/387/VO.html)
+(BGBl. 2026 I Nr. 387, 18 December 2026; text as approved by the Bundesrat in
+[Drucksache 576/26](https://dserver.bundestag.de/brd/2026/0576-26.pdf)) is in force from 1 January 2027.
 
-## Explanations for users
+| Value | Rule | 2027 value | Valid from | Source |
+| --- | --- | --- | --- | --- |
+| Pension contribution ceiling (BBG) | § 5 Abs. 1 Nr. 1 SVBezGrV 2027 | 106,200 EUR | 2027-01-01 | SVBezGrV 2027 |
+| Blue Card, standard | 50% of BBG, § 18g Abs. 1 Satz 1 AufenthG | 53,100 EUR (derived) | 2027-01-01 | [§ 18g AufenthG](https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html) with SVBezGrV 2027 |
+| Blue Card, reduced | 45.3% of BBG, § 18g Abs. 1 Satz 2 and Abs. 2 AufenthG | 48,108.60 EUR (derived) | 2027-01-01 | [§ 18g AufenthG](https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html) with SVBezGrV 2027 |
+| Work permit by practical experience | 45% of BBG, § 6 BeschV | 47,790 EUR (derived) | 2027-01-01 | [§ 6 BeschV](https://www.gesetze-im-internet.de/beschv_2013/__6.html) with SVBezGrV 2027 |
+| Health contribution ceiling | § 3 SVBezGrV 2027 (§ 223 Abs. 4 Satz 2 SGB V) | 76,500 EUR | 2027-01-01 | SVBezGrV 2027 |
+| Average health supplementary rate | § 242a Abs. 2 SGB V | 2.9% | 2027-01-01 | [BMG press release, 30 October 2026](https://www.bundesgesundheitsministerium.de/presse/pressemitteilungen/zusatzbeitragssatz-gkv-2027-festgelegt.html) |
 
-[Make it in Germany](https://www.make-it-in-germany.com/en/) (the federal government's portal) is
-used for plain-English explanations only, never as the source of a number.
+From 2027 the health contribution ceiling is set on its own (76,500 EUR) and no longer equals the
+income limit under § 6 Abs. 7 SGB V (72,900 EUR).
+
+The Interior Ministry's Blue Card notice for 2027 was not in the Federal Gazette on 2026-12-22, so
+the Blue Card amounts are derived from the law's percentages, the same way the § 6 BeschV amount
+always is. When the notice appears, switch those two rows' source to it; the amounts should not
+change.
+
+### Still open for 2027
+
+Until these are settled, net pay for 2027 wages is an estimate on the 2026 income tax and care
+insurance rules, with the 2027 contribution ceilings and the 2027 average health supplement. The
+API marks it with `taxRulesYear: 2026`, `provisional: true` and a `provisionalNote`, and the
+extension labels the figure as an estimate wherever it shows it.
+
+- **Income tax tariff.** The Einkommensteuerreformgesetz 2027 (Bundestag Drucksache 21/8235) was
+  not voted on by the Bundesrat on 18 December 2026; its next session is on 29 January 2027. Until
+  then § 32a EStG keeps its 2026 values, but the reform may apply retroactively.
+- **Care insurance.** The Pflegeneuordnungsgesetz passed the Bundestag on 11 December 2026 and
+  changes the childless surcharge and the care contribution ceiling from 2027. It is not yet in the
+  Federal Gazette, so the new values are not seeded.

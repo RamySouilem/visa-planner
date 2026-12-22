@@ -90,6 +90,20 @@ describe('API (e2e)', () => {
       expect(blueCard.thresholds[0]).toMatchObject({ code: 'DE_BLUE_CARD_STANDARD', amountCents: 5070000 });
     });
 
+    it('uses the 2027 thresholds from 1 January 2027', async () => {
+      // 52,000 EUR clears the 2026 standard threshold (50,700) but not the 2027 one (53,100).
+      const body = { annualSalaryEur: 52000, qualification: 'degree', isco08Code: '2512', age: 31 };
+      const route = (res: request.Response) =>
+        res.body.routes.find((r: { route: string }) => r.route === 'DE_BLUE_CARD');
+
+      const dec = await post({ ...body, on: '2026-12-31' }).expect(200);
+      const jan = await post({ ...body, on: '2027-01-01' }).expect(200);
+      expect(route(dec).thresholds[0]).toMatchObject({ code: 'DE_BLUE_CARD_STANDARD', amountCents: 5070000 });
+      expect(route(jan).thresholds).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: 'DE_BLUE_CARD_STANDARD', amountCents: 5310000 })]),
+      );
+    });
+
     it('returns 422 when no sourced thresholds exist for the date', async () => {
       await post({ annualSalaryEur: 65000, qualification: 'degree', on: '2025-06-01' }).expect(422);
     });
@@ -116,8 +130,22 @@ describe('API (e2e)', () => {
       expect(codes).toEqual(expect.arrayContaining(['DE_PENSION', 'DE_HEALTH_CEILING', 'DE_INCOME_TAX_TARIFF_2026']));
     });
 
-    it('returns 422 outside 2026', async () => {
-      await post({ annualSalaryEur: 65000, on: '2027-01-15' }).expect(422);
+    it('labels 2027 net pay as an estimate on the 2026 tax rules, with the 2027 ceilings', async () => {
+      const res = await post({ annualSalaryEur: 90000, on: '2027-01-15' }).expect(200);
+      expect(res.body).toMatchObject({ taxRulesYear: 2026, provisional: true, evaluatedOn: '2027-01-15' });
+      expect(res.body.provisionalNote).toMatch(/^Estimate on 2026 income tax/);
+      const ceiling = res.body.sources.find((s: { code: string }) => s.code === 'DE_HEALTH_CEILING');
+      expect(ceiling.value).toBe('76500.00 EUR');
+    });
+
+    it('is not provisional for 2026 wages', async () => {
+      const res = await post({ annualSalaryEur: 65000, on: '2026-06-01' }).expect(200);
+      expect(res.body).toMatchObject({ taxRulesYear: 2026, provisional: false, provisionalNote: null });
+    });
+
+    it('returns 422 outside 2026 and 2027', async () => {
+      await post({ annualSalaryEur: 65000, on: '2028-01-15' }).expect(422);
+      await post({ annualSalaryEur: 65000, on: '2025-12-31' }).expect(422);
     });
 
     it('rejects an invalid body', async () => {

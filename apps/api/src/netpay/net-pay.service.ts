@@ -22,9 +22,18 @@ export interface NetPaySource {
   sourceUrl: string;
 }
 
+/** The last year whose income tax rules are in code and sourced. */
+export const TAX_RULES_YEAR = 2026;
+
 export interface NetPayResponse extends NetPayBreakdown {
   country: 'DE';
   evaluatedOn: string;
+  /** Which year's income tax rules were applied. */
+  taxRulesYear: number;
+  /** True when the wages are paid after TAX_RULES_YEAR: an estimate on the older rules. */
+  provisional: boolean;
+  /** Shown wherever the figure appears when provisional, otherwise null. */
+  provisionalNote: string | null;
   sources: NetPaySource[];
   disclaimer: string;
 }
@@ -34,10 +43,13 @@ export class NetPayService {
   constructor(private readonly prisma: PrismaService) {}
 
   async calculate(dto: NetPayRequestDto, on: Date): Promise<NetPayResponse> {
-    // The tax formulas in code cover wages paid in 2026 only.
-    if (on.getUTCFullYear() !== 2026) {
-      throw new UnprocessableEntityException('Net pay is available for 2026 wages only');
+    // The tax formulas in code are the 2026 ones. For 2027 wages they give a labelled estimate
+    // until the 2027 tax and care insurance changes are final and sourced (docs/data-sources.md).
+    const year = on.getUTCFullYear();
+    if (year < TAX_RULES_YEAR || year > TAX_RULES_YEAR + 1) {
+      throw new UnprocessableEntityException(`Net pay is available for ${TAX_RULES_YEAR} and ${TAX_RULES_YEAR + 1} wages only`);
     }
+    const provisional = year > TAX_RULES_YEAR;
 
     const inForce = { validFrom: { lte: on }, OR: [{ validTo: null }, { validTo: { gt: on } }] };
     const [rates, ceilings] = await Promise.all([
@@ -109,6 +121,11 @@ export class NetPayService {
     return {
       country: 'DE',
       evaluatedOn: toIsoDate(on),
+      taxRulesYear: TAX_RULES_YEAR,
+      provisional,
+      provisionalNote: provisional
+        ? `Estimate on ${TAX_RULES_YEAR} income tax and care insurance rules: the ${year} changes are not final yet. Contribution ceilings and rates are ${year} values.`
+        : null,
       ...breakdown,
       sources,
       disclaimer:

@@ -45,6 +45,11 @@ export interface EligibilityResponse {
 export interface NetPayResponse {
   monthlyNetCents: number;
   annualNetCents: number;
+  /** Which year's income tax rules the API applied. */
+  taxRulesYear?: number;
+  /** True when the figure is an estimate on an earlier year's rules; show provisionalNote with it. */
+  provisional?: boolean;
+  provisionalNote?: string | null;
   assumptions: string[];
   sources: { code: string; value: string; legalBasis: string; sourceUrl: string }[];
 }

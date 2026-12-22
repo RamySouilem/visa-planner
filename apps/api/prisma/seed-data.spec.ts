@@ -1,9 +1,9 @@
 import { contributionRates, regions, rentStats, sources, thresholds } from './seed-data.js';
 
 const cents = (amount: string) => Math.round(Number(amount) * 100);
-const amountOf = (code: string) => {
-  const row = thresholds.find((t) => t.code === code);
-  if (!row) throw new Error(`missing ${code}`);
+const amountOf = (code: string, validFrom: string) => {
+  const row = thresholds.find((t) => t.code === code && t.validFrom === validFrom);
+  if (!row) throw new Error(`missing ${code} from ${validFrom}`);
   return cents(row.amountEur);
 };
 
@@ -27,6 +27,8 @@ describe('seed data', () => {
         'www.bundesanzeiger.de',
         'www.deutsche-rentenversicherung.de',
         'www.destatis.de',
+        'www.recht.bund.de',
+        'www.bundesgesundheitsministerium.de',
       ]).toContain(host);
     }
   });
@@ -58,11 +60,20 @@ describe('seed data', () => {
   });
 
   // The published amounts must match the percentages in § 18g AufenthG and § 6 BeschV.
-  it.each([
-    ['DE_BLUE_CARD_STANDARD', 0.5],
-    ['DE_BLUE_CARD_REDUCED', 0.453],
-    ['DE_BESCHV_6_EXPERIENCE', 0.45],
-  ])('%s is %d of the pension contribution ceiling', (code, share) => {
-    expect(amountOf(code)).toBe(Math.round(amountOf('DE_PENSION_CEILING') * share));
+  describe.each(['2026-01-01', '2027-01-01'])('from %s', (validFrom) => {
+    it.each([
+      ['DE_BLUE_CARD_STANDARD', 0.5],
+      ['DE_BLUE_CARD_REDUCED', 0.453],
+      ['DE_BESCHV_6_EXPERIENCE', 0.45],
+    ])('%s is %d of the pension contribution ceiling', (code, share) => {
+      expect(amountOf(code, validFrom)).toBe(Math.round(amountOf('DE_PENSION_CEILING', validFrom) * share));
+    });
+  });
+
+  // A year with no thresholds in force would make every eligibility check fail.
+  it('leaves no gap between the 2026 and 2027 values of the same code', () => {
+    for (const t of thresholds.filter((row) => row.validFrom === '2026-01-01' && row.validTo)) {
+      expect(thresholds.some((n) => n.code === t.code && n.validFrom === t.validTo), t.code).toBe(true);
+    }
   });
 });

@@ -104,7 +104,7 @@ you save it.
 | `GET /health/ready` | Readiness check: answers 503 when PostgreSQL is unreachable |
 | `GET /v1/sources` | Official sources the app cites |
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
-| `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used |
+| `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used. For 2027 wages, a labelled estimate on the 2026 tax rules until the 2027 changes are final |
 | `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
 | `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used |
 

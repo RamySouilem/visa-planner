@@ -50,6 +50,14 @@ describe('toBadgeView', () => {
     expect(view.profile).toBe('University degree, 3 years of work, 3 years in IT, age 30');
   });
 
+  it('labels a provisional net pay as an estimate in the badge and the panel', () => {
+    const note = 'Estimate on 2026 income tax and care insurance rules: the 2027 changes are not final yet.';
+    const view = toBadgeView({ ...result, netPay: { ...result.netPay!, taxRulesYear: 2026, provisional: true, provisionalNote: note } });
+    expect(view.detail).toBe('≈€3,200 net/mo (est.)');
+    expect(view.figures[0]).toMatchObject({ label: 'Net pay (estimate)', value: '≈€3,200 / month' });
+    expect(view.figures[0]?.detail).toContain(note);
+  });
+
   it('puts the most favourable route first', () => {
     const [blueCard, skilled] = result.eligibility!.routes as [RouteResult, RouteResult];
     const view = toBadgeView({
