@@ -82,6 +82,19 @@ enable developer mode and choose **Load unpacked** with `apps/extension/dist`.
 | `GET /health` | Liveness check |
 | `GET /v1/sources` | Official sources the app cites |
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
+| `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used |
+
+Example:
+
+```bash
+curl -s localhost:3000/v1/eligibility -H 'content-type: application/json' -d '{
+  "annualSalaryEur": 48000, "qualification": "degree", "isco08Code": "2512", "age": 31
+}'
+```
+
+The rules live in `apps/api/src/rules` as pure functions with no I/O. Euro amounts always come from
+the database rows in force on the evaluation date; the only numbers in code are the percentages and
+year counts written in the law, each next to its citation.
 
 ## Data sources
 
@@ -91,7 +104,7 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 ## Roadmap (V1, Germany)
 
 - [x] M0 Monorepo skeleton and CI
-- [ ] M1 Data model, migrations and sourced seed data
+- [x] M1 Data model, migrations and sourced seed data
 - [ ] M2 Rules engine: Blue Card, skilled worker, IT specialist route
 - [ ] M3 Net pay (BMF wage tax algorithm) and rent per city
 - [ ] M4 Extension badge on LinkedIn and StepStone
