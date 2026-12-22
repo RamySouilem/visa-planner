@@ -3,6 +3,7 @@ import { loadProfile } from '../shared/profile';
 import type { Theme } from '../shared/theme';
 import type { CheckRequest, CheckResponse } from '../shared/types';
 import { mountBadge, type BadgeHandle } from './badge';
+import { onlyInside, settleThenRun } from './schedule';
 import { detectJobSite, PAGE_SELECTORS } from './sites';
 import { LOADING_VIEW, toBadgeView } from './view';
 
@@ -54,10 +55,10 @@ function scan() {
 }
 
 // LinkedIn swaps job ads without a page load, so watch the DOM and re-check when the ad changes.
-let pending: number | undefined;
-new MutationObserver(() => {
-  window.clearTimeout(pending);
-  pending = window.setTimeout(scan, 500);
+// Changes inside our own badge are ignored, and a busy page still gets scanned within 1.5 s.
+const pageChanged = settleThenRun(scan);
+new MutationObserver((mutations) => {
+  if (!onlyInside(mutations, 'visa-planner-badge')) pageChanged();
 }).observe(document.body, { childList: true, subtree: true });
 scan();
 
