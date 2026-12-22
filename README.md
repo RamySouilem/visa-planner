@@ -67,8 +67,15 @@ cd workers && uv sync && uv run pytest
 docker compose --profile watcher up -d --build   # the source watcher, daily
 ```
 
-Load the extension: run `pnpm --filter @visa-planner/extension build`, open `chrome://extensions`,
-enable developer mode and choose **Load unpacked** with `apps/extension/dist`.
+Load the extension: download the zip from
+[Releases](https://github.com/RamySouilem/visa-planner/releases) and unzip it, or build it with
+`pnpm --filter @visa-planner/extension build`. Then open `chrome://extensions`, enable developer
+mode and choose **Load unpacked** with the unzipped folder (or `apps/extension/dist`). The badge
+needs the API running on `http://localhost:3000`.
+
+To publish a release, set the version in `apps/extension/public/manifest.json`, merge, and push a
+tag `extension-v<version>`; the
+[release workflow](.github/workflows/release-extension.yml) tests, builds and attaches the zip.
 
 ### How the extension works
 
@@ -128,7 +135,12 @@ Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget ala
 
 ## Screenshots
 
-The badge on a job ad, with the detail panel open (sample page, API running locally):
+Demo on two sample job pages with the API running locally: the badge on an ad with a salary,
+its detail panel, then an ad without a salary where you type one in.
+
+![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
+
+The detail panel lists each route's reasons, the rent estimate and the official sources:
 
 ![Visa Planner badge on a job ad](docs/screenshots/extension-badge.png)
 

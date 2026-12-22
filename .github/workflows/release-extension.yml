@@ -1,0 +1,58 @@
+name: Release extension
+
+# Push a tag like extension-v0.2.0 to publish a GitHub Release with the built extension as a zip.
+# The tag must match the version in apps/extension/public/manifest.json. Free: GitHub-hosted
+# runner and the built-in token; no Chrome Web Store account is needed.
+
+on:
+  push:
+    tags:
+      - "extension-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the tag matches the manifest version
+        id: version
+        run: |
+          tag_version="${GITHUB_REF_NAME#extension-v}"
+          manifest_version="$(node -p "require('./apps/extension/public/manifest.json').version")"
+          if [ "$tag_version" != "$manifest_version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $manifest_version" >&2
+            exit 1
+          fi
+          echo "version=$manifest_version" >> "$GITHUB_OUTPUT"
+
+      - name: Test and build
+        working-directory: apps/extension
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm build
+
+      - name: Zip the build
+        working-directory: apps/extension/dist
+        run: zip -r "$GITHUB_WORKSPACE/visa-planner-extension-${{ steps.version.outputs.version }}.zip" .
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "visa-planner-extension-$VERSION.zip" \
+            --title "Visa Planner extension $VERSION" \
+            --notes "Unzip, open chrome://extensions, enable developer mode and choose Load unpacked with the unzipped folder. The extension talks to the API on http://localhost:3000; see the README for running it."
