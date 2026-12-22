@@ -96,8 +96,10 @@ change.
 
 ### Still open for 2027
 
-Net pay stays limited to 2026 wages until these are settled, so from 1 January 2027 the extension
-shows eligibility and rent without net pay:
+Until these are settled, net pay for 2027 wages is an estimate on the 2026 income tax and care
+insurance rules, with the 2027 contribution ceilings and the 2027 average health supplement. The
+API marks it with `taxRulesYear: 2026`, `provisional: true` and a `provisionalNote`, and the
+extension labels the figure as an estimate wherever it shows it.
 
 - **Income tax tariff.** The Einkommensteuerreformgesetz 2027 (Bundestag Drucksache 21/8235) was
   not voted on by the Bundesrat on 18 December 2026; its next session is on 29 January 2027. Until

@@ -123,8 +123,22 @@ describe('API (e2e)', () => {
       expect(codes).toEqual(expect.arrayContaining(['DE_PENSION', 'DE_HEALTH_CEILING', 'DE_INCOME_TAX_TARIFF_2026']));
     });
 
-    it('returns 422 outside 2026', async () => {
-      await post({ annualSalaryEur: 65000, on: '2027-01-15' }).expect(422);
+    it('labels 2027 net pay as an estimate on the 2026 tax rules, with the 2027 ceilings', async () => {
+      const res = await post({ annualSalaryEur: 90000, on: '2027-01-15' }).expect(200);
+      expect(res.body).toMatchObject({ taxRulesYear: 2026, provisional: true, evaluatedOn: '2027-01-15' });
+      expect(res.body.provisionalNote).toMatch(/^Estimate on 2026 income tax/);
+      const ceiling = res.body.sources.find((s: { code: string }) => s.code === 'DE_HEALTH_CEILING');
+      expect(ceiling.value).toBe('76500.00 EUR');
+    });
+
+    it('is not provisional for 2026 wages', async () => {
+      const res = await post({ annualSalaryEur: 65000, on: '2026-06-01' }).expect(200);
+      expect(res.body).toMatchObject({ taxRulesYear: 2026, provisional: false, provisionalNote: null });
+    });
+
+    it('returns 422 outside 2026 and 2027', async () => {
+      await post({ annualSalaryEur: 65000, on: '2028-01-15' }).expect(422);
+      await post({ annualSalaryEur: 65000, on: '2025-12-31' }).expect(422);
     });
 
     it('rejects an invalid body', async () => {

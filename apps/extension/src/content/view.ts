@@ -111,8 +111,18 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   if (result.rent) sources.set(result.rent.source.url, result.rent.source.title);
 
   const figures: BadgeView['figures'] = [];
-  const net = result.netPay ? euro.format(Math.round(result.netPay.monthlyNetCents / 100)) : null;
-  if (net) figures.push({ label: 'Net pay', value: `${net} / month`, detail: 'Tax class I, statutory health insurance, no church tax' });
+  const estimate = result.netPay?.provisional === true;
+  const monthly = result.netPay ? euro.format(Math.round(result.netPay.monthlyNetCents / 100)) : null;
+  // A provisional figure is labelled everywhere it appears: the compact badge and the panel.
+  const net = monthly && (estimate ? `≈${monthly}` : monthly);
+  if (net) {
+    const basis = 'Tax class I, statutory health insurance, no church tax';
+    figures.push({
+      label: estimate ? 'Net pay (estimate)' : 'Net pay',
+      value: `${net} / month`,
+      detail: estimate ? `${result.netPay?.provisionalNote ?? 'Estimate on last year\'s tax rules.'} ${basis}` : basis,
+    });
+  }
   const flat = result.rent?.estimates.find((e) => e.rooms === 2) ?? result.rent?.estimates[0];
   if (result.rent && flat) {
     figures.push({
@@ -136,14 +146,14 @@ export function toBadgeView(result: CheckResponse): BadgeView {
     return { ...view, label: 'Add a salary to check', headline: 'This ad lists no salary', needsSalary: true };
   }
   if (!best || best === 'NOT_ELIGIBLE') {
-    return { ...view, tone: best ? 'red' : 'grey', label: 'No visa route found', detail: net && `${net} net/mo`, headline: 'No visa route found' };
+    return { ...view, tone: best ? 'red' : 'grey', label: 'No visa route found', detail: net && `${net} net/mo${estimate ? ' (est.)' : ''}`, headline: 'No visa route found' };
   }
   const [top, ...others] = routes as [RouteView, ...RouteView[]];
   return {
     ...view,
     tone: top.tone,
     label: `${top.name}: ${top.status.toLowerCase()}`,
-    detail: net && `${net} net/mo`,
+    detail: net && `${net} net/mo${estimate ? ' (est.)' : ''}`,
     headline: top.name,
     best: top,
     routes: others,
