@@ -1,9 +1,11 @@
+import { CHART_CSS, salaryScale, segmentedBar } from '../shared/charts';
 import { THEME_CSS, type Theme } from '../shared/theme';
-import { LOADING_VIEW, type BadgeView } from './view';
+import { LOADING_VIEW, type BadgeView, type SalaryView } from './view';
 
 const STYLE = `
   :host { all: initial; }
   ${THEME_CSS}
+  ${CHART_CSS}
   .wrap {
     position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
     display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
@@ -98,6 +100,22 @@ const STYLE = `
   .link:hover { text-decoration: underline; }
   .profile { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .error { margin-bottom: 8px; }
+
+  .gap { display: flex; gap: 8px; align-items: baseline; font-weight: 600; }
+  .gap .dot { translate: 0 -1px; }
+  .thresholds { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+  .thresholds td { padding: 3px 0; vertical-align: baseline; }
+  .thresholds td + td { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .thresholds .met { color: var(--green); font-weight: 600; }
+  .thresholds .short { color: var(--muted); }
+  .breakdown-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .breakdown-head h3 { margin: 0; }
+  .category { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; }
+  select {
+    height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
+  }
+  select:focus-visible { outline-offset: 0; border-color: var(--ring); }
 `;
 
 const CHEVRON_ICON = `<svg class="chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -123,6 +141,8 @@ export interface BadgeHandle {
  */
 export interface BadgeActions {
   onSalary(annualEur: number): void;
+  /** The user corrected the job category: an ISCO-08 code, or null for "none of these". */
+  onCategory(isco08Code: string | null): void;
   onOpenSettings(): void;
 }
 
@@ -215,6 +235,8 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
     nodes.push(section(el('p', 'Enter the annual gross salary in euros to check the visa routes and net pay.'), form));
   }
 
+  if (view.salary) nodes.push(salarySection(view.salary));
+
   if (view.figures.length > 0) {
     const list = el('dl');
     for (const figure of view.figures) {
@@ -225,6 +247,14 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
       list.append(item);
     }
     nodes.push(section(list));
+  }
+
+  if (view.breakdown) {
+    const head = el('div', null, 'breakdown-head');
+    head.append(el('h3', view.breakdown.label), el('span', view.breakdown.total, 'muted small'));
+    const children: Node[] = [head, segmentedBar(view.breakdown.parts, view.breakdown.label)];
+    if (view.breakdown.note) children.push(el('p', view.breakdown.note, 'muted small'));
+    nodes.push(section(...children));
   }
 
   if (view.routes.length > 0) {
@@ -247,7 +277,11 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
     nodes.push(section(el('h3', view.best ? 'Other routes' : 'Routes checked'), list));
   }
 
-  if (view.notes.length > 0) nodes.push(section(el('h3', 'How this ad was read'), textList(view.notes, 'list small')));
+  if (view.notes.length > 0 || view.category) {
+    const children: Node[] = [el('h3', 'How this ad was read'), textList(view.notes, 'list small')];
+    if (view.category) children.push(categoryPicker(view.category, actions));
+    nodes.push(section(...children));
+  }
 
   const safeSources = view.sources.filter((s) => s.url.startsWith('https://'));
   if (safeSources.length > 0) {
@@ -274,6 +308,33 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
 
   if (view.disclaimer) nodes.push(section(el('p', view.disclaimer, 'muted small')));
   return nodes;
+}
+
+function salarySection(salary: SalaryView): HTMLElement {
+  const gap = el('p', null, 'gap');
+  gap.dataset.tone = salary.tone;
+  gap.append(el('span', null, 'dot'), el('span', salary.summary));
+  const table = el('table', null, 'thresholds');
+  for (const row of salary.rows) {
+    const tr = el('tr');
+    tr.append(el('td', row.label), el('td', row.amount), el('td', row.status, row.met ? 'met' : 'short'));
+    table.append(tr);
+  }
+  return section(el('h3', 'Salary against the visa thresholds'), gap, salaryScale(salary.salaryEur, salary.marks), table);
+}
+
+function categoryPicker(category: NonNullable<BadgeView['category']>, actions: BadgeActions): HTMLElement {
+  const wrap = el('label', null, 'category');
+  const select = el('select');
+  for (const option of category.options) {
+    const node = el('option', option.label);
+    node.value = option.value;
+    node.selected = option.value === category.selected;
+    select.append(node);
+  }
+  select.addEventListener('change', () => actions.onCategory(select.value === '' ? null : select.value));
+  wrap.append(el('span', category.corrected ? 'Job category (your choice)' : 'Wrong job category? Pick the right one', 'muted'), select);
+  return wrap;
 }
 
 function settingsButton(text: string, actions: BadgeActions): HTMLButtonElement {

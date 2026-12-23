@@ -7,6 +7,7 @@ const result: CheckResult = {
   ok: true,
   profile: DEFAULT_PROFILE,
   isco: { code: '2512', label: 'Software developers' },
+  iscoSource: 'title',
   salaryUsedEur: 62_000,
   eligibility: {
     evaluatedOn: '2026-12-22',
@@ -39,6 +40,41 @@ const result: CheckResult = {
   },
 };
 
+const milestone = (code: string, label: string, amountCents: number, salaryCents: number) => ({
+  code,
+  route: 'DE_BLUE_CARD',
+  label,
+  amountCents,
+  met: salaryCents >= amountCents,
+  gapCents: Math.max(0, amountCents - salaryCents),
+  legalBasis: 'x',
+  sourceUrl: 'https://www.gesetze-im-internet.de/x',
+});
+
+/** 48,300 EUR: above the practical-experience threshold, 2,400 short of the Blue Card. */
+const short: CheckResult = {
+  ...result,
+  salaryUsedEur: 48_300,
+  eligibility: {
+    ...result.eligibility!,
+    salary: {
+      annualSalaryCents: 4_830_000,
+      milestones: [
+        milestone('DE_BESCHV_6_EXPERIENCE', 'Practical experience route', 4_563_000, 4_830_000),
+        milestone('DE_BLUE_CARD_STANDARD', 'EU Blue Card', 5_070_000, 4_830_000),
+      ],
+      next: milestone('DE_BLUE_CARD_STANDARD', 'EU Blue Card', 5_070_000, 4_830_000),
+    },
+  },
+  netPay: {
+    ...result.netPay!,
+    annualGrossCents: 4_830_000,
+    annualNetCents: 3_000_000,
+    contributions: { pensionCents: 0, unemploymentCents: 0, healthCents: 0, careCents: 0, totalCents: 1_000_000 },
+    tax: { incomeTaxCents: 800_000, solidaritySurchargeCents: 30_000, totalCents: 830_000 },
+  },
+};
+
 describe('toBadgeView', () => {
   it('summarises the best route, net pay and rent', () => {
     const view = toBadgeView(result);
@@ -48,6 +84,56 @@ describe('toBadgeView', () => {
     expect(view.figures[1]?.detail).toBe('Munich average cold rent, census 2022');
     expect(view.routes.map((r) => r.name)).toEqual(['Skilled worker']);
     expect(view.profile).toBe('University degree, 3 years of work, 3 years in IT, age 30');
+  });
+
+  it('says how far the salary is from the next threshold and lists each one', () => {
+    const view = toBadgeView(short);
+    expect(view.salary).toMatchObject({
+      summary: '€2,400 a year short of the standard Blue Card threshold (€50,700)',
+      tone: 'amber',
+      salaryEur: 48_300,
+    });
+    expect(view.salary?.rows).toEqual([
+      { label: 'Practical experience route', amount: '€45,630', status: 'Met', met: true },
+      { label: 'EU Blue Card', amount: '€50,700', status: '€2,400 short', met: false },
+    ]);
+  });
+
+  it('says so when every threshold is met', () => {
+    const salary = { ...short.eligibility!.salary!, next: null, milestones: [milestone('DE_BLUE_CARD_STANDARD', 'EU Blue Card', 5_070_000, 6_000_000)] };
+    const view = toBadgeView({ ...short, eligibility: { ...short.eligibility!, salary } });
+    expect(view.salary).toMatchObject({ summary: 'Above every salary threshold that applies to you', tone: 'green' });
+  });
+
+  it('leaves the salary chart out when the API sends no thresholds', () => {
+    expect(toBadgeView(result).salary).toBeNull();
+  });
+
+  it('splits the monthly gross into tax, social insurance, rent and what is left', () => {
+    const view = toBadgeView(short);
+    expect(view.breakdown?.total).toBe('€4,025 gross / month');
+    expect(view.breakdown?.parts.map((p) => [p.label, p.amount])).toEqual([
+      ['Income tax', '€692'],
+      ['Social insurance', '€833'],
+      ['Rent (cold)', '€773'],
+      ['Left after rent', '€1,727'],
+    ]);
+    expect(view.breakdown?.note).toBeNull();
+  });
+
+  it('caps the rent at the net pay and says so', () => {
+    const rent = { ...short.rent!, estimates: [{ rooms: 2, sizeM2: 60, monthlyColdRentEur: '3000.00' }] };
+    const view = toBadgeView({ ...short, rent });
+    expect(view.breakdown?.parts.map((p) => p.label)).toEqual(['Income tax', 'Social insurance', 'Rent (cold)']);
+    expect(view.breakdown?.note).toBe('The average rent here is more than the net pay.');
+  });
+
+  it('offers every job category and marks a correction by the user', () => {
+    expect(toBadgeView(result).category).toMatchObject({ selected: '2512', corrected: false });
+    const corrected = toBadgeView({ ...result, isco: null, iscoSource: 'user' });
+    expect(corrected.category).toMatchObject({ selected: '', corrected: true });
+    expect(corrected.category?.options.at(-1)).toEqual({ value: '', label: 'None of these' });
+    expect(corrected.notes[0]).toMatch(/^You set the job category to none/);
   });
 
   it('labels a provisional net pay as an estimate in the badge and the panel', () => {
@@ -88,7 +174,7 @@ describe('toBadgeView', () => {
 });
 
 describe('mountBadge', () => {
-  const noop = { onSalary: () => {}, onOpenSettings: () => {} };
+  const noop = { onSalary: () => {}, onCategory: () => {}, onOpenSettings: () => {} };
 
   it('renders in a shadow root, opens the panel and drops non-https links', () => {
     const badge = mountBadge(noop);
@@ -144,6 +230,33 @@ describe('mountBadge', () => {
     (root.querySelector('input') as HTMLInputElement).value = '51000';
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
     expect(typed).toBe(51_000);
+    badge.remove();
+  });
+
+  it('draws the salary scale and the pay breakdown with their numbers as text', () => {
+    const badge = mountBadge(noop);
+    badge.update(toBadgeView(short));
+    const root = badge.host.shadowRoot!;
+    expect(root.querySelector('.gap')!.textContent).toBe('€2,400 a year short of the standard Blue Card threshold (€50,700)');
+    expect(root.querySelectorAll('.scale-tick')).toHaveLength(2);
+    expect(root.querySelectorAll('.scale-tick[data-met]')).toHaveLength(1);
+    expect(root.querySelector('.scale-value')!.textContent).toBe('€48.3k');
+    expect(root.querySelectorAll('.bar-part')).toHaveLength(4);
+    expect(Array.from(root.querySelectorAll('.legend tr')).map((r) => r.textContent)).toContain('Left after rent€1,72743%');
+    badge.remove();
+  });
+
+  it('passes a corrected job category back', () => {
+    const picked: (string | null)[] = [];
+    const badge = mountBadge({ ...noop, onCategory: (code) => picked.push(code) });
+    badge.update(toBadgeView(result));
+    const select = badge.host.shadowRoot!.querySelector('select') as HTMLSelectElement;
+    expect(select.value).toBe('2512');
+    select.value = '2513';
+    select.dispatchEvent(new Event('change'));
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    expect(picked).toEqual(['2513', null]);
     badge.remove();
   });
 });
