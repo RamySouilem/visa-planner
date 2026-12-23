@@ -1,4 +1,4 @@
-import { contributionRates, regions, rentStats, sources, thresholds } from './seed-data.js';
+import { contributionRates, payStats, regions, rentStats, sources, thresholds } from './seed-data.js';
 
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const amountOf = (code: string, validFrom: string) => {
@@ -29,6 +29,7 @@ describe('seed data', () => {
         'www.destatis.de',
         'www.recht.bund.de',
         'www.bundesgesundheitsministerium.de',
+        'statistik.arbeitsagentur.de',
       ]).toContain(host);
     }
   });
@@ -52,6 +53,30 @@ describe('seed data', () => {
       expect(r.eurPerM2).toMatch(/^\d+\.\d{2}$/);
     }
     expect(rentStats.some((r) => r.regionSlug === 'germany')).toBe(true);
+  });
+
+  it('gives every pay figure a known region and source, and national fallbacks', () => {
+    const keys = new Set(sources.map((s) => s.key));
+    const slugs = new Set(regions.map((r) => r.slug));
+    for (const p of payStats) {
+      expect(slugs.has(p.regionSlug), p.regionSlug).toBe(true);
+      expect(keys.has(p.sourceKey)).toBe(true);
+      expect(p.validFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      for (const amount of [p.lowerQuartileEur, p.medianEur, p.upperQuartileEur]) expect(amount ?? '0.00').toMatch(/^\d+\.\d{2}$/);
+      expect(Number(p.lowerQuartileEur)).toBeLessThan(Number(p.medianEur));
+      expect(Number(p.medianEur)).toBeLessThan(Number(p.upperQuartileEur));
+    }
+    expect(payStats.some((p) => p.regionSlug === 'germany' && p.occupation === 'ALL')).toBe(true);
+    const keysSeen = payStats.map((p) => `${p.regionSlug}/${p.occupation}`);
+    expect(new Set(keysSeen).size).toBe(keysSeen.length);
+  });
+
+  it('gives every state a pay figure and every city a known state', () => {
+    const slugs = new Set(regions.map((r) => r.slug));
+    for (const r of regions.filter((r) => r.kind === 'STATE')) {
+      expect(payStats.some((p) => p.regionSlug === r.slug), r.slug).toBe(true);
+    }
+    for (const r of regions.filter((r) => r.parentSlug)) expect(slugs.has(r.parentSlug!), r.slug).toBe(true);
   });
 
   it('has no duplicate (code, valid_from) pairs', () => {

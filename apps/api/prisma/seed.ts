@@ -1,6 +1,6 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { contributionRates, regions, rentStats, sources, thresholds } from './seed-data.js';
+import { contributionRates, payStats, regions, rentStats, sources, thresholds } from './seed-data.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -52,7 +52,8 @@ async function main() {
   }
 
   const regionIdBySlug = new Map<string, string>();
-  for (const { slug, ...data } of regions) {
+  for (const { slug, parentSlug = null, ...rest } of regions) {
+    const data = { ...rest, parentSlug };
     const row = await prisma.region.upsert({ where: { slug }, create: { slug, ...data }, update: data });
     regionIdBySlug.set(slug, row.id);
   }
@@ -71,8 +72,22 @@ async function main() {
     });
   }
 
+  for (const { regionSlug, sourceKey, referenceDate, validFrom, occupation, ...data } of payStats) {
+    const regionId = regionIdBySlug.get(regionSlug);
+    const sourceId = idByKey.get(sourceKey);
+    if (!regionId || !sourceId) {
+      throw new Error(`Pay figure for ${regionSlug} references an unknown region or source`);
+    }
+    const values = { ...data, occupation, regionId, sourceId, validFrom: new Date(validFrom) };
+    await prisma.payStat.upsert({
+      where: { regionId_occupation_referenceDate: { regionId, occupation, referenceDate: new Date(referenceDate) } },
+      create: { ...values, referenceDate: new Date(referenceDate) },
+      update: values,
+    });
+  }
+
   console.log(
-    `Seeded ${sources.length} sources, ${thresholds.length} thresholds, ${contributionRates.length} contribution rates and ${rentStats.length} rent figures`,
+    `Seeded ${sources.length} sources, ${thresholds.length} thresholds, ${contributionRates.length} contribution rates, ${rentStats.length} rent figures and ${payStats.length} pay figures`,
   );
 }
 
