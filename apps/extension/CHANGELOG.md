@@ -46,6 +46,8 @@ the badge doesn't show or misreads an ad.
 - The panel header, the badge, Settings and Saved jobs carry the mark and the name. All five themes
   use the new palette and still pass the contrast tests; the mark's violet is checked too.
 - The font ships inside the extension (OFL 1.1), so no request goes to a font service.
+- Shorter wording everywhere, with icons where one is clear on its own: Save, Saved, alerts, sources
+  that open a new tab, and editing your profile. Icon-only controls keep a screen reader name.
 
 ### New
 

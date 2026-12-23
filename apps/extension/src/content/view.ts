@@ -52,7 +52,7 @@ export interface BadgeView {
   salarySuggestion: SalarySuggestionView | null;
   /** The result can be saved: the ad has a salary and the routes were checked. */
   saveable: boolean;
-  /** What the check assumed about the user, e.g. "University degree, 3 years of work, age 30". */
+  /** What the check assumed about the user, e.g. "Degree · 3 yrs work · 3 yrs IT · age 30". */
   profile: string | null;
   disclaimer: string | null;
 }
@@ -83,14 +83,14 @@ const STATUS_LABELS: Record<RouteStatus, string> = {
 };
 
 const QUALIFICATIONS: Record<Profile['qualification'], string> = {
-  degree: 'University degree',
+  degree: 'Degree',
   vocational: 'Vocational training',
   none: 'No recognised qualification',
 };
 
 function describeProfile(p: Profile): string {
-  const years = (n: number) => `${n} year${n === 1 ? '' : 's'}`;
-  return `${QUALIFICATIONS[p.qualification]}, ${years(p.experienceYearsInLastFive)} of work, ${years(p.itExperienceYearsInLastSeven)} in IT, age ${p.age}`;
+  const years = (n: number) => `${n} yr${n === 1 ? '' : 's'}`;
+  return `${QUALIFICATIONS[p.qualification]} · ${years(p.experienceYearsInLastFive)} work · ${years(p.itExperienceYearsInLastSeven)} IT · age ${p.age}`;
 }
 
 const euro = new Intl.NumberFormat('en-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -125,7 +125,7 @@ export function outsideGermanyView(countryName: string): BadgeView {
     ...EMPTY,
     label: 'Germany only for now',
     headline: `This job is in ${countryName}`,
-    message: 'Visa Planner checks German visas, tax and rent only so far, so it has no result for this ad. More countries are planned.',
+    message: 'Only German jobs are checked so far. More countries are planned.',
   };
 }
 
@@ -133,9 +133,8 @@ export function outsideGermanyView(countryName: string): BadgeView {
 export const UNREADABLE_VIEW: BadgeView = {
   ...EMPTY,
   label: 'Can’t read this job ad',
-  headline: 'Visa Planner can’t read this job ad',
-  message:
-    'The page has no job details in a form Visa Planner knows, so the site has probably changed its layout. Reload the page to try again. If this stays, report it with the page address.',
+  headline: 'Can’t read this job ad',
+  message: 'The site’s layout may have changed. Reload, and if it stays, report the page address.',
 };
 
 // How the gap sentence names each threshold.
@@ -155,7 +154,7 @@ function salaryView(result: CheckResult): SalaryView | null {
   const metCount = position.milestones.filter((m) => m.met).length;
   const summary = next
     ? `${eurosFromCents(next.gapCents)} short of ${THRESHOLD_NAMES[next.code] ?? next.label}`
-    : 'Above every salary threshold for you';
+    : 'Above every threshold';
   return {
     summary,
     // Green when everything is met, amber when at least one is, red when none is.
@@ -177,19 +176,19 @@ function breakdownView(result: CheckResult, rentEur: number | null): BadgeView['
   const month = (cents: number) => cents / 12 / 100;
   const net = month(pay.annualNetCents);
   const part = (label: string, value: number): BarPart => ({ label, value, amount: euro.format(Math.round(value)) });
-  const parts = [part('Income tax', month(pay.tax.totalCents)), part('Social insurance', month(pay.contributions.totalCents))];
+  const parts = [part('Tax', month(pay.tax.totalCents)), part('Insurance', month(pay.contributions.totalCents))];
   let note: string | null = null;
   if (rentEur === null) {
-    parts.push(part('Net pay', net));
+    parts.push(part('Net', net));
   } else {
     const rent = Math.min(rentEur, net);
-    parts.push(part('Rent (cold)', rent));
-    if (rent < net) parts.push(part('Left after rent', net - rent));
-    else note = 'The average rent here is more than the net pay.';
+    parts.push(part('Rent', rent));
+    if (rent < net) parts.push(part('Left', net - rent));
+    else note = 'Average rent here is more than the net pay.';
   }
   return {
-    label: 'Where the monthly gross pay goes',
-    total: `${euro.format(Math.round(month(pay.annualGrossCents)))} gross / month`,
+    label: 'Monthly gross',
+    total: `${euro.format(Math.round(month(pay.annualGrossCents)))} / month`,
     parts,
     note,
   };
@@ -200,20 +199,15 @@ export function toBadgeView(result: CheckResponse): BadgeView {
     return {
       ...EMPTY,
       label: 'Visa Planner is offline',
-      headline: 'Can’t reach the Visa Planner API',
-      error: `${result.error}. Check that the API is running, or change its address in Settings.`,
+      headline: 'Can’t reach the API',
+      error: `${result.error}. Is the API running at the address in Settings?`,
     };
   }
 
   const notes: string[] = [];
-  if (result.iscoSource === 'user') {
-    notes.push(result.isco ? `You set the job category to ISCO-08 ${result.isco.code}, ${result.isco.label}.` : 'You set the job category to none of the listed ones, so shortage-occupation rules are skipped.');
-  } else if (result.isco) {
-    notes.push(`Job category guessed from the title: ISCO-08 ${result.isco.code}, ${result.isco.label}.`);
-  } else {
-    notes.push('The job title matched no job category, so shortage-occupation rules are skipped.');
-  }
-  if (result.salaryUsedEur !== null) notes.push(`Checked with ${euro.format(result.salaryUsedEur)} a year, the lower end of the range.`);
+  // The category picker shows the category itself; a note is left only when there is none.
+  if (!result.isco) notes.push('No job category, so shortage-occupation rules are skipped.');
+  if (result.salaryUsedEur !== null) notes.push(`Salary used: ${euro.format(result.salaryUsedEur)} a year, the low end of the range.`);
 
   const sources = new Map<string, string>();
   // Best route first: the badge shows the most favourable one.
@@ -238,7 +232,7 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   // A provisional figure is labelled everywhere it appears: the compact badge and the panel.
   const net = monthly && (estimate ? `≈${monthly}` : monthly);
   if (net) {
-    const basis = 'Tax class I, statutory health insurance, no church tax';
+    const basis = 'Tax class I, public health insurance, no church tax';
     figures.push({
       label: estimate ? 'Net pay (estimate)' : 'Net pay',
       value: `${net} / month`,
@@ -250,7 +244,7 @@ export function toBadgeView(result: CheckResponse): BadgeView {
     figures.push({
       label: `Rent, ${flat.sizeM2} m²`,
       value: `${euro.format(Number(flat.monthlyColdRentEur))} / month`,
-      detail: `${result.rent.matched ? result.rent.region.nameEn : 'Germany'} average cold rent, census ${result.rent.referenceDate.slice(0, 4)}`,
+      detail: `${result.rent.matched ? result.rent.region.nameEn : 'Germany'} average, cold, census ${result.rent.referenceDate.slice(0, 4)}`,
     });
   }
 
