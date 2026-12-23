@@ -37,6 +37,23 @@ describe('runCheck', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('sends a job category picked by the user instead of the guess', async () => {
+    const { fn, calls } = fakeFetch();
+    const result = await runCheck({ type: 'visa-planner/check', job, iscoOverride: '2513' }, DEFAULT_PROFILE, fn);
+    expect(result).toMatchObject({ ok: true, isco: { code: '2513' }, iscoSource: 'user' });
+    expect(calls.find((c) => c.url.endsWith('/v1/eligibility'))?.body).toMatchObject({ isco08Code: '2513' });
+  });
+
+  it('sends no category when the user picked none, or a code that is not offered', async () => {
+    for (const iscoOverride of [null, '9999']) {
+      apiCache.clear();
+      const { fn, calls } = fakeFetch();
+      const result = await runCheck({ type: 'visa-planner/check', job, iscoOverride }, DEFAULT_PROFILE, fn);
+      expect(result).toMatchObject({ ok: true, isco: null, iscoSource: 'user' });
+      expect(calls.find((c) => c.url.endsWith('/v1/eligibility'))?.body).not.toHaveProperty('isco08Code');
+    }
+  });
+
   it('uses a salary typed by the user', async () => {
     const { fn, calls } = fakeFetch();
     await runCheck({ type: 'visa-planner/check', job: { ...job, salary: null }, salaryOverrideEur: 51_000 }, DEFAULT_PROFILE, fn);

@@ -36,15 +36,32 @@ export interface RouteResult {
   thresholds: { code: string; amountCents: number; legalBasis: string; sourceUrl: string }[];
 }
 
+export interface SalaryMilestone {
+  code: string;
+  route: string;
+  /** What reaching it gives, e.g. "EU Blue Card without agency approval". */
+  label: string;
+  amountCents: number;
+  met: boolean;
+  gapCents: number;
+  legalBasis: string;
+  sourceUrl: string;
+}
+
 export interface EligibilityResponse {
   evaluatedOn: string;
   routes: RouteResult[];
+  /** Thresholds that apply to the profile, ascending; older APIs leave it out. */
+  salary?: { annualSalaryCents: number; milestones: SalaryMilestone[]; next: SalaryMilestone | null };
   disclaimer: string;
 }
 
 export interface NetPayResponse {
   monthlyNetCents: number;
   annualNetCents: number;
+  annualGrossCents?: number;
+  contributions?: { pensionCents: number; unemploymentCents: number; healthCents: number; careCents: number; totalCents: number };
+  tax?: { incomeTaxCents: number; solidaritySurchargeCents: number; totalCents: number };
   /** Which year's income tax rules the API applied. */
   taxRulesYear?: number;
   /** True when the figure is an estimate on an earlier year's rules; show provisionalNote with it. */
@@ -70,13 +87,21 @@ export interface CheckRequest {
   job: JobInfo;
   /** Annual salary typed by the user when the ad has none. */
   salaryOverrideEur?: number;
+  /**
+   * Job category picked by the user when the title was misread: an ISCO-08 code from
+   * ISCO_OPTIONS, or null for "none of these". Left out, the category is guessed from the title.
+   */
+  iscoOverride?: string | null;
 }
 
 export interface CheckResult {
   ok: true;
   /** The profile the check used, shown so the user can spot stale settings. */
   profile: Profile;
+  /** The occupation sent to the API (after any correction by the user). */
   isco: IscoGuess | null;
+  /** Whether isco was guessed from the title or picked by the user. */
+  iscoSource: 'title' | 'user';
   salaryUsedEur: number | null;
   eligibility: EligibilityResponse | null;
   netPay: NetPayResponse | null;

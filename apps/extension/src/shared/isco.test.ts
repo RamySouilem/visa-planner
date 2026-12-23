@@ -1,4 +1,4 @@
-import { guessIsco } from './isco';
+import { guessIsco, ISCO_OPTIONS, iscoOption } from './isco';
 
 describe('guessIsco', () => {
   it.each([
@@ -19,5 +19,18 @@ describe('guessIsco', () => {
 
   it.each(['Marketing Manager', 'Sales Representative', 'Nurse'])('returns null for %s', (title) => {
     expect(guessIsco(title)).toBeNull();
+  });
+});
+
+describe('ISCO_OPTIONS', () => {
+  it('lists each category once, including every one the guess can return', () => {
+    const codes = ISCO_OPTIONS.map((o) => o.code);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(codes).toEqual(expect.arrayContaining(['2512', '2513', '1330', '3512']));
+  });
+
+  it('finds a category by code and rejects anything else', () => {
+    expect(iscoOption('2513')).toEqual({ code: '2513', label: 'Web and multimedia developers' });
+    expect(iscoOption('9999')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { ResponseCache } from './cache';
-import { guessIsco } from './isco';
+import { guessIsco, iscoOption } from './isco';
 import type { CheckRequest, CheckResponse, EligibilityResponse, NetPayResponse, Profile, RentResponse } from './types';
 
 type Fetch = typeof fetch;
@@ -40,7 +40,11 @@ export async function runCheck(
   cache: ResponseCache = apiCache,
 ): Promise<CheckResponse> {
   const base = profile.apiBaseUrl.replace(/\/+$/, '');
-  const isco = guessIsco(request.job.title);
+  // A correction from the user wins over the guess; an unknown code counts as "none of these".
+  const override = request.iscoOverride;
+  const corrected = override !== undefined;
+  const isco = corrected ? (typeof override === 'string' ? iscoOption(override) : null) : guessIsco(request.job.title);
+  const iscoSource = corrected ? ('user' as const) : ('title' as const);
   const salary = request.salaryOverrideEur ?? request.job.salary?.annualMinEur ?? null;
 
   try {
@@ -49,7 +53,7 @@ export async function runCheck(
       : Promise.resolve(null);
 
     if (salary === null) {
-      return { ok: true, profile, isco, salaryUsedEur: null, eligibility: null, netPay: null, rent: await rentPromise };
+      return { ok: true, profile, isco, iscoSource, salaryUsedEur: null, eligibility: null, netPay: null, rent: await rentPromise };
     }
 
     const annualSalaryEur = Math.round(salary * 100) / 100;
@@ -70,7 +74,7 @@ export async function runCheck(
       }).catch(() => null),
       rentPromise,
     ]);
-    return { ok: true, profile, isco, salaryUsedEur: annualSalaryEur, eligibility, netPay, rent };
+    return { ok: true, profile, isco, iscoSource, salaryUsedEur: annualSalaryEur, eligibility, netPay, rent };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
