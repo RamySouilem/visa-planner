@@ -17,6 +17,8 @@ export interface RentResponse {
   matched: boolean;
   region: { slug: string; name: string; nameEn: string; kind: string };
   eurPerM2: string;
+  /** ASKING: advertised rents for new lettings. EXISTING: all current tenancies (census). */
+  measure: 'ASKING' | 'EXISTING';
   estimates: { rooms: number; sizeM2: number; monthlyColdRentEur: string }[];
   referenceDate: string;
   note: string | null;
@@ -39,7 +41,8 @@ export class RentService {
 
     const stat = await this.prisma.rentStat.findFirst({
       where: { regionId: region.id, validFrom: { lte: today } },
-      orderBy: { referenceDate: 'desc' },
+      // An asking rent first: it is what someone moving there pays. Then the newest figure.
+      orderBy: [{ measure: 'asc' }, { referenceDate: 'desc' }],
       include: { source: true },
     });
     if (!stat) {
@@ -52,6 +55,7 @@ export class RentService {
       matched: match !== null,
       region: { slug: region.slug, name: region.name, nameEn: region.nameEn, kind: region.kind },
       eurPerM2: stat.eurPerM2.toFixed(2),
+      measure: stat.measure,
       estimates: FLAT_SIZES.map(({ rooms, sizeM2 }) => ({
         rooms,
         sizeM2,
@@ -68,6 +72,9 @@ export class RentService {
       assumptions: [
         'Flat sizes of 40 m² (1 room) and 60 m² (2 rooms) are our assumption',
         'Net cold rent only: heating, water and other service charges come on top',
+        ...(stat.measure === 'EXISTING'
+          ? ['Average of existing tenancies, not asking rents: a new contract usually costs more']
+          : []),
         ...(match === null ? ['City not in our data yet: showing the national average'] : []),
       ],
     };

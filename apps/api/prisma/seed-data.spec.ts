@@ -18,8 +18,15 @@ describe('seed data', () => {
     }
   });
 
-  it('uses https URLs on official German government domains', () => {
+  it('uses https URLs on official German public-body domains, plus named research institutes', () => {
+    // Research institutes are allowed only for statistics, and their publisher must say so.
+    const research = ['www.kielinstitut.de'];
     for (const s of sources) {
+      if (research.includes(new URL(s.url).hostname)) {
+        expect(s.kind).toBe('STATISTIC');
+        expect(s.publisher).toContain('research institute');
+        continue;
+      }
       const host = new URL(s.url).hostname;
       expect(s.url.startsWith('https://')).toBe(true);
       expect([
@@ -30,6 +37,10 @@ describe('seed data', () => {
         'www.recht.bund.de',
         'www.bundesgesundheitsministerium.de',
         'statistik.arbeitsagentur.de',
+        'www.bbsr.bund.de',
+        'dserver.bundestag.de',
+        'www.ibb.de',
+        'www.nrwbank.de',
       ]).toContain(host);
     }
   });
@@ -53,6 +64,16 @@ describe('seed data', () => {
       expect(r.eurPerM2).toMatch(/^\d+\.\d{2}$/);
     }
     expect(rentStats.some((r) => r.regionSlug === 'germany')).toBe(true);
+  });
+
+  it('has an asking rent for every region with rent figures, and one row per region and date', () => {
+    const withRent = new Set(rentStats.map((r) => r.regionSlug));
+    for (const slug of withRent) {
+      expect(rentStats.some((r) => r.regionSlug === slug && r.measure === 'ASKING'), slug).toBe(true);
+    }
+    const keys = rentStats.map((r) => `${r.regionSlug} ${r.referenceDate}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const r of rentStats) expect(r.referenceDate <= r.validFrom, `${r.regionSlug} ${r.referenceDate}`).toBe(true);
   });
 
   it('gives every pay figure a known region and source, and national fallbacks', () => {
