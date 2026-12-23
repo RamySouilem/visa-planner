@@ -1,6 +1,7 @@
 name: Release extension
 
-# Push a tag like extension-v0.2.0 to publish a GitHub Release with the built extension as a zip.
+# Push a tag like extension-v0.2.0 to publish a GitHub Release with the built extension as two
+# zips, one for Chrome and one for Firefox.
 # The tag must match the version in apps/extension/public/manifest.json. Free: GitHub-hosted
 # runner and the built-in token; no Chrome Web Store account is needed.
 
@@ -44,9 +45,13 @@ jobs:
           pnpm test
           pnpm build
 
-      - name: Zip the build
+      - name: Zip the Chrome build
         working-directory: apps/extension/dist
         run: zip -r "$GITHUB_WORKSPACE/visa-planner-extension-${{ steps.version.outputs.version }}.zip" .
+
+      - name: Zip the Firefox build
+        working-directory: apps/extension/dist-firefox
+        run: zip -r "$GITHUB_WORKSPACE/visa-planner-extension-firefox-${{ steps.version.outputs.version }}.zip" .
 
       - name: Publish the release
         env:
@@ -63,6 +68,7 @@ jobs:
             echo "apps/extension/CHANGELOG.md has no section '## $VERSION'" >&2
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" "visa-planner-extension-$VERSION.zip" \
+          gh release create "$GITHUB_REF_NAME" \
+            "visa-planner-extension-$VERSION.zip" "visa-planner-extension-firefox-$VERSION.zip" \
             --title "Visa Planner extension $VERSION" \
             --notes-file release-notes.md

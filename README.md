@@ -17,7 +17,7 @@ panel, then an ad without a salary where you type one in. More [screenshots](#sc
 
 ```mermaid
 flowchart LR
-    ext["Chrome extension<br/>React + TypeScript, Manifest V3"]
+    ext["Browser extension (Chrome, Firefox)<br/>React + TypeScript, Manifest V3"]
     src["Official German sources<br/>Federal Gazette, gesetze-im-internet.de,<br/>BMF, Destatis"]
     gha["GitHub Actions<br/>CI on every pull request"]
 
@@ -97,6 +97,29 @@ Load the extension: download the zip from
 `pnpm --filter @visa-planner/extension build`. Then open `chrome://extensions`, enable developer
 mode and choose **Load unpacked** with the unzipped folder (or `apps/extension/dist`). The badge
 needs the API running on `http://localhost:3000`.
+
+#### Firefox
+
+The build also writes `apps/extension/dist-firefox`, the same code with a Firefox manifest
+(Firefox 128 or later; it runs the background as an event page, because Firefox doesn't support
+background service workers).
+
+1. Build it with `pnpm --filter @visa-planner/extension build`, or unzip the `-firefox` zip from
+   [Releases](https://github.com/RamySouilem/visa-planner/releases).
+2. In Firefox, open `about:debugging#/runtime/this-firefox` and choose **Load Temporary Add-on…**.
+3. Pick `manifest.json` inside `apps\extension\dist-firefox` (or inside the unzipped folder).
+4. Settings opens in a new tab. Fill it in and save, then open a job ad on LinkedIn or StepStone.
+
+Firefox removes a temporary add-on when it closes, so repeat steps 2 and 3 after a restart, and
+use **Reload** on the same page after a rebuild. Release Firefox only installs signed add-ons for
+good; to keep it installed, sign it for free as an unlisted add-on on
+[addons.mozilla.org](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/),
+or use Firefox Developer Edition with `xpinstall.signatures.required` set to `false` in
+`about:config`.
+
+If no badge appears, Firefox may not have granted the site access. Open `about:addons`, choose
+Visa Planner, then **Permissions**, and turn on access to `localhost:3000`, `www.linkedin.com` and
+`www.stepstone.de`.
 
 To publish a release, set the version in `apps/extension/public/manifest.json` and
 `apps/extension/package.json`, add a section for it to the

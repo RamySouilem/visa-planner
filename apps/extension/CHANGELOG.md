@@ -4,6 +4,14 @@ Each release's section below becomes the notes of its GitHub Release. The
 [release workflow](../../.github/workflows/release-extension.yml) copies the section whose heading
 matches the tag's version.
 
+## Unreleased
+
+### New
+
+- Firefox support. The build writes `dist-firefox` beside `dist`, the same code with a manifest
+  that runs the background as an event page and has a fixed add-on id. Releases attach it as a
+  second zip. See the README for loading it in Firefox.
+
 ## 0.3.0
 
 To install, unzip the file, open `chrome://extensions`, turn on developer mode and choose
