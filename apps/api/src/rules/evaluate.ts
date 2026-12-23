@@ -14,8 +14,8 @@ import type {
  * first § 18a/§ 18b permit from age 45, unless adequate retirement provision is proven.
  * Source: https://www.gesetze-im-internet.de/aufenthg_2004/__18.html
  */
-const AGE_RULE_MIN_AGE = 45;
-const AGE_RULE_SHARE_OF_CEILING = 0.55;
+export const AGE_RULE_MIN_AGE = 45;
+export const AGE_RULE_SHARE_OF_CEILING = 0.55;
 
 const used = (t: SourcedThreshold): UsedThreshold => ({
   code: t.code,
