@@ -247,10 +247,12 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   }
   const flat = result.rent?.estimates.find((e) => e.rooms === 2) ?? result.rent?.estimates[0];
   if (result.rent && flat) {
+    const place = result.rent.matched ? result.rent.region.nameEn : 'Germany';
+    const year = result.rent.referenceDate.slice(0, 4);
     figures.push({
       label: `Rent, ${flat.sizeM2} m²`,
       value: `${euro.format(Number(flat.monthlyColdRentEur))} / month`,
-      detail: `${result.rent.matched ? result.rent.region.nameEn : 'Germany'} average cold rent, census ${result.rent.referenceDate.slice(0, 4)}`,
+      detail: result.rent.measure === 'ASKING' ? `${place} asking rent, cold, ${year}` : `${place} census average, cold, ${year}`,
     });
   }
 

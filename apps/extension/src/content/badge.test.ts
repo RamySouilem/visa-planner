@@ -95,9 +95,14 @@ describe('toBadgeView', () => {
     expect(view).toMatchObject({ tone: 'amber', label: 'EU Blue Card: likely', detail: '€3,200 net/mo', needsSalary: false });
     expect(view.best).toMatchObject({ name: 'EU Blue Card', status: 'Likely' });
     expect(view.figures.map((f) => f.value)).toEqual(['€3,200 / month', '€773 / month']);
-    expect(view.figures[1]?.detail).toBe('Munich average cold rent, census 2022');
+    expect(view.figures[1]?.detail).toBe('Munich census average, cold, 2022');
     expect(view.routes.map((r) => r.name)).toEqual(['Skilled worker']);
     expect(view.profile).toBe('University degree, 3 years of work, 3 years in IT, age 30');
+  });
+
+  it('labels an asking rent as such', () => {
+    const asking = { ...result.rent!, measure: 'ASKING' as const, referenceDate: '2026-09-30' };
+    expect(toBadgeView({ ...result, rent: asking }).figures[1]?.detail).toBe('Munich asking rent, cold, 2026');
   });
 
   it('says how far the salary is from the next threshold and lists each one', () => {
