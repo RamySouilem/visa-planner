@@ -111,7 +111,8 @@ function mount(key: string) {
   lastKey = key;
   badge?.remove();
   badge = mountBadge({
-    onSalary: (salary) => override({ salaryOverrideEur: salary }),
+    // null drops the user's figure, so the ad's own salary is used again.
+    onSalary: (salary) => override({ salaryOverrideEur: salary ?? undefined }),
     onCategory: (isco) => override({ iscoOverride: isco }),
     onOpenSettings: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-settings' }),
     onSave: () => void save(),

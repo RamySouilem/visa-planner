@@ -1,5 +1,5 @@
 import { countryCode, countryFromLocation } from './country';
-import { annualise, parseSalaryText, type ParsedSalary } from './salary';
+import { annualise, findSalaryInDescription, parseSalaryText, type ParsedSalary } from './salary';
 
 export interface JobInfo {
   title: string;
@@ -83,10 +83,11 @@ export function extractFromJsonLd(doc: Document): JobInfo | null {
     const title = posting ? str(posting.title) : null;
     if (posting && title) {
       const location = locationFromJsonLd(posting);
+      const description = str(posting.description);
       return {
         title,
         location,
-        salary: salaryFromJsonLd(posting),
+        salary: salaryFromJsonLd(posting) ?? (description ? findSalaryInDescription(htmlToText(doc, description)) : null),
         country: countryFromJsonLd(posting) ?? countryFromLocation(location),
       };
     }
@@ -94,11 +95,32 @@ export function extractFromJsonLd(doc: Document): JobInfo | null {
   return null;
 }
 
+/**
+ * The text of a JSON-LD description, which is HTML, one line per paragraph or list item. Parsed
+ * into an inert document, so nothing in it runs or loads.
+ */
+export function htmlToText(doc: Document, html: string): string {
+  const parsed = doc.implementation.createHTMLDocument('');
+  parsed.body.innerHTML = html.replace(/<(br|\/p|\/li|\/div|\/h\d)\b[^>]*>/gi, '\n$&');
+  return parsed.body.textContent ?? '';
+}
+
 export interface PageSelectors {
   title: string[];
   location: string[];
   salary: string[];
+  /** The ad's description, read for a salary when the ad has no salary field. */
+  description: string[];
 }
+
+/** Element text with one line per block, as findSalaryInDescription expects. */
+const blockText = (doc: Document, selectors: string[]): string | null => {
+  for (const selector of selectors) {
+    const node = doc.querySelector(selector);
+    if (node) return htmlToText(doc, node.innerHTML);
+  }
+  return null;
+};
 
 const textOf = (doc: Document, selectors: string[]): string | null => {
   for (const selector of selectors) {
@@ -117,20 +139,26 @@ export function extractFromPage(doc: Document, selectors: PageSelectors): JobInf
   if (!title) return null;
   const salaryText = textOf(doc, selectors.salary);
   const location = textOf(doc, selectors.location);
+  const description = salaryText ? null : blockText(doc, selectors.description);
   return {
     title,
     location,
-    salary: salaryText ? parseSalaryText(salaryText) : null,
+    salary: salaryText ? parseSalaryText(salaryText) : description ? findSalaryInDescription(description) : null,
     country: countryFromLocation(location),
   };
 }
 
 export function extractJob(doc: Document, selectors: PageSelectors): JobInfo | null {
   const fromJsonLd = extractFromJsonLd(doc);
-  if (fromJsonLd && !fromJsonLd.salary) {
-    // Some ads state the salary only in the page text.
+  if (fromJsonLd && (!fromJsonLd.salary || fromJsonLd.salary.fromDescription)) {
+    // Some ads state the salary only in the page text: a salary field wins over the description.
     const salaryText = textOf(doc, selectors.salary);
-    if (salaryText) fromJsonLd.salary = parseSalaryText(salaryText);
+    const fromPage = salaryText ? parseSalaryText(salaryText) : null;
+    if (fromPage) fromJsonLd.salary = fromPage;
+    else if (!fromJsonLd.salary) {
+      const description = blockText(doc, selectors.description);
+      if (description) fromJsonLd.salary = findSalaryInDescription(description);
+    }
   }
   return fromJsonLd ?? extractFromPage(doc, selectors);
 }

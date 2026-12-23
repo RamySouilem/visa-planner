@@ -34,6 +34,8 @@ const result: CheckResult = {
   isco: { code: '2512', label: 'Software developers' },
   iscoSource: 'title',
   salaryUsedEur: 48_300,
+  salarySource: 'ad',
+  adSalary: { annualMinEur: 48_300, annualMaxEur: 48_300 },
   eligibility: {
     evaluatedOn: '2026-12-22',
     disclaimer: 'Not legal advice.',

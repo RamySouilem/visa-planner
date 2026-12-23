@@ -99,10 +99,12 @@ export interface TypicalPayResponse {
   assumptions: string[];
 }
 
+export type SalarySource = 'ad' | 'description' | 'user';
+
 export interface CheckRequest {
   type: 'visa-planner/check';
   job: JobInfo;
-  /** Annual salary typed by the user when the ad has none. */
+  /** Annual salary typed by the user, when the ad has none or to correct the ad's figure. */
   salaryOverrideEur?: number;
   /**
    * Job category picked by the user when the title was misread: an ISCO-08 code from
@@ -120,6 +122,13 @@ export interface CheckResult {
   /** Whether isco was guessed from the title or picked by the user. */
   iscoSource: 'title' | 'user';
   salaryUsedEur: number | null;
+  /**
+   * Where salaryUsedEur came from: the ad's salary field, the ad's description, or the user.
+   * Null when there is no salary.
+   */
+  salarySource: SalarySource | null;
+  /** The ad's own range, kept when the user overrides it, so the panel can offer it back. */
+  adSalary: { annualMinEur: number; annualMaxEur: number } | null;
   eligibility: EligibilityResponse | null;
   netPay: NetPayResponse | null;
   rent: RentResponse | null;
