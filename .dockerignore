@@ -5,7 +5,6 @@
 apps/api/src/generated/
 apps/extension/
 workers/
-infra/
 docs/
 .git/
 **/.env

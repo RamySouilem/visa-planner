@@ -15,14 +15,6 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 
-# Terraform
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-!*.tfvars.example
-crash.log
-
 # Environment and secrets
 .env
 .env.*

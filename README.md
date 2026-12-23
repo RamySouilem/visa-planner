@@ -44,8 +44,8 @@ flowchart LR
 - **Numbers are data, rules are code.** Every threshold is a database row with its source URL, legal
   basis and valid-from date; the rules engine is a tested TypeScript module that reads them.
 - **It runs locally and costs nothing.** The database, the API and the watcher all run in docker
-  compose; for development the API also runs with Node and hot reload. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
-  later, and `infra/` already holds its Terraform skeleton, checked in CI.
+  compose; for development the API also runs with Node and hot reload. Nothing is hosted: there is
+  no cloud deployment.
 - **Saved jobs are rechecked through a queue.** A separate worker process
   (`src/worker.ts`, same code base as the API) runs an hourly rules check on BullMQ's job
   scheduler. It fingerprints every sourced value in force today; a new row, or a stored row coming
@@ -64,13 +64,12 @@ flowchart LR
 | `apps/extension` | Browser extension: badge on job pages, popup | React, TypeScript, Vite, Manifest V3 |
 | `apps/api` | REST API: eligibility, net pay, sources, saved jobs; queue worker | NestJS, Prisma, PostgreSQL, BullMQ on Redis, Vitest |
 | `workers` | Source watcher and future parsers | Python 3.13, uv, ruff, pytest |
-| `infra` | Terraform skeleton for a later AWS deployment (no resources) | Terraform |
 | `docs` | Data sources and design notes | Markdown |
 
 ## Getting started
 
 Requirements: Node.js 22, pnpm 10 (`corepack enable`), Python 3.13 with [uv](https://docs.astral.sh/uv/),
-Docker, and Terraform 1.9 or later for `infra`.
+and Docker.
 
 ```bash
 cp .env.example .env
@@ -111,7 +110,8 @@ zip, with that changelog section as the release notes.
    JSON-LD (title, city, salary). Without JSON-LD it falls back to page selectors in
    `src/content/sites.ts`, which need updating when the sites change their markup.
 2. It guesses an ISCO-08 occupation group from the job title (keyword rules in
-   `src/shared/isco.ts`) and uses the lower end of the salary range.
+   `src/shared/isco.ts`) and uses the lower end of the salary range. When the title is misread,
+   you pick the right job category in the panel and the ad is checked again.
 3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
    Answers are cached in the service worker for 10 minutes, so reopening an ad doesn't call the API
@@ -147,7 +147,7 @@ you save it.
 | `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
 | `POST`, `GET`, `DELETE /v1/saved-jobs`, `PUT /v1/saved-jobs/profile` | Saved jobs for one browser (`X-Client-Key` header), each with its latest result, check history and official sources under review |
 | `GET /v1/alerts`, `POST /v1/alerts/read` | Alerts raised when a rule change altered a saved job's result |
-| `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used |
+| `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used, plus how far the salary is from the next threshold that applies |
 
 Every response carries security headers ([helmet](https://helmetjs.github.io/)). `/v1` routes are rate
 limited per client IP to `RATE_LIMIT_PER_MINUTE` requests a minute (120 by default) and answer 429
@@ -186,12 +186,13 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M7 Screenshots, demo and extension zip on GitHub Releases
 - [x] M8 Saved jobs with change alerts, rechecked through BullMQ on Redis
 
-Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget alarm), more countries, a visa-sponsor signal, document checklists and timelines.
+Later: more countries, a visa-sponsor signal, document checklists and timelines.
 
 ## Screenshots
 
-The panel leads with the most favourable route and its reasons, then net pay, rent, the other
-routes and the official sources:
+The panel leads with the most favourable route, then net pay, rent, every route checked (with its
+reasons and legal basis folded inside) and the official sources. These screenshots predate the
+salary charts shown further down:
 
 ![Visa Planner badge and panel on a sample job ad](docs/screenshots/extension-badge.png)
 
@@ -203,6 +204,12 @@ in the Light, Dark, Dim and High contrast themes:
 The panel in System (dark here), Light, Dark, Dim and High contrast:
 
 ![The panel in each theme](docs/screenshots/panel-themes.png)
+
+The current panel, in Light, Dark, Dim and High contrast: how far the salary is from the next visa
+threshold, where it sits against each one, and where the monthly gross pay goes (tax, social
+insurance, rent and what's left):
+
+![Salary against the thresholds and the pay breakdown in each theme](docs/screenshots/panel-charts.png)
 
 Saved jobs, with two of them rechecked on the 2027 rules (the worker was run for 1 January 2027
 to show the alerts). Each dot is a job's salary; solid lines are the Blue Card thresholds in force,

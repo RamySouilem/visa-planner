@@ -1,8 +1,7 @@
 import type { RedisOptions } from 'bullmq';
 
 /**
- * Redis connection for BullMQ from REDIS_URL (redis:// or rediss:// for TLS, as on AWS
- * ElastiCache). Defaults to the docker compose Redis.
+ * Redis connection for BullMQ from REDIS_URL (redis://, or rediss:// for TLS). Defaults to the docker compose Redis.
  */
 export function redisConnection(url = process.env.REDIS_URL ?? 'redis://localhost:6379'): RedisOptions {
   const parsed = new URL(url);

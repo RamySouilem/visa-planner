@@ -11,7 +11,12 @@ import { LOADING_VIEW, toBadgeView } from './view';
 
 let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
-let current: { job: JobInfo; salaryOverrideEur?: number } | null = null;
+interface Overrides {
+  salaryOverrideEur?: number;
+  /** Job category picked by the user; null for "none of these", undefined to guess. */
+  iscoOverride?: string | null;
+}
+let current: { job: JobInfo; overrides: Overrides } | null = null;
 let theme: Theme = 'system';
 /** The last successful check of the ad on screen: what Save stores. */
 let lastResult: CheckResult | null = null;
@@ -19,10 +24,16 @@ let lastResult: CheckResult | null = null;
 // slow answer for the previous ad (or an older salary) never overwrites the current one.
 let latestCheck = 0;
 
-async function check(job: JobInfo, salaryOverrideEur?: number) {
+async function check(job: JobInfo, overrides: Overrides = {}) {
   const id = ++latestCheck;
-  current = { job, salaryOverrideEur };
-  const request: CheckRequest = { type: 'visa-planner/check', job, ...(salaryOverrideEur ? { salaryOverrideEur } : {}) };
+  current = { job, overrides };
+  const { salaryOverrideEur, iscoOverride } = overrides;
+  const request: CheckRequest = {
+    type: 'visa-planner/check',
+    job,
+    ...(salaryOverrideEur ? { salaryOverrideEur } : {}),
+    ...(iscoOverride !== undefined ? { iscoOverride } : {}),
+  };
   badge?.update(LOADING_VIEW);
   let response: CheckResponse;
   try {
@@ -82,7 +93,8 @@ function scan() {
   lastKey = key;
   badge?.remove();
   badge = mountBadge({
-    onSalary: (salary) => void check(job, salary),
+    onSalary: (salary) => void check(job, { ...current?.overrides, salaryOverrideEur: salary }),
+    onCategory: (isco) => void check(job, { ...current?.overrides, iscoOverride: isco }),
     onOpenSettings: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-settings' }),
     onSave: () => void save(),
     onOpenSaved: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-saved' }),
@@ -108,6 +120,6 @@ async function applyTheme() {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync' || !('profile' in changes)) return;
   void applyTheme();
-  if (current) void check(current.job, current.salaryOverrideEur);
+  if (current) void check(current.job, current.overrides);
 });
 void applyTheme();
