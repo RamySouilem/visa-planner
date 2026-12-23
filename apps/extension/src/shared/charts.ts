@@ -67,11 +67,35 @@ export function scaleRange(values: number[]): { min: number; max: number; at: (v
 
 /** Labels closer than this (in percent of the width) would overlap, so the later one is dropped. */
 const MIN_LABEL_GAP = 16;
+/** Ticks closer than this (in percent of the width) look like one, so they are drawn as one. */
+const MERGE_GAP = 3;
 const clampLabel = (pct: number) => Math.min(94, Math.max(6, pct));
 
+/** "€45.6–45.9k" for a group of nearby thresholds, "€50.7k" for one. */
+function groupLabel(amounts: number[]): string {
+  const lo = shortEuro(Math.min(...amounts));
+  const hi = shortEuro(Math.max(...amounts));
+  return lo === hi ? lo : `${lo.slice(0, -1)}–${hi.slice(1)}`;
+}
+
 /**
- * A number line with the salary as a dot and each threshold as a tick (green when met). Tick
- * labels that would collide are left out; the caller lists every threshold as text below it.
+ * Thresholds that sit almost on top of each other, merged into one tick each, in order. Exported
+ * for tests.
+ */
+export function groupMarks(marks: ScaleMark[], at: (v: number) => number): ScaleMark[][] {
+  const groups: ScaleMark[][] = [];
+  for (const mark of [...marks].sort((a, b) => a.amountEur - b.amountEur)) {
+    const last = groups.at(-1);
+    if (last && at(mark.amountEur) - at(last[0]!.amountEur) < MERGE_GAP) last.push(mark);
+    else groups.push([mark]);
+  }
+  return groups;
+}
+
+/**
+ * A number line with the salary as a dot and each threshold as a tick (green when met).
+ * Thresholds a few hundred euros apart share one tick and a range label; tick labels that would
+ * still collide are left out. The caller lists every threshold as text below it.
  */
 export function salaryScale(salaryEur: number, marks: ScaleMark[], doc: Document = document): HTMLElement {
   const { at } = scaleRange([salaryEur, ...marks.map((m) => m.amountEur)]);
@@ -80,7 +104,7 @@ export function salaryScale(salaryEur: number, marks: ScaleMark[], doc: Document
   root.setAttribute('role', 'img');
   root.setAttribute(
     'aria-label',
-    `Salary ${shortEuro(salaryEur)} against ${marks.map((m) => `${m.label} ${shortEuro(m.amountEur)}${m.met ? ', met' : ''}`).join('; ')}`,
+    `Salary ${shortEuro(salaryEur)} against ${marks.map((m) => `${m.label} ${shortEuro(m.amountEur)}${m.met ? ', met' : ', not met'}`).join('; ')}`,
   );
   const node = (className: string, pct: number, text?: string) => {
     const child = doc.createElement('div');
@@ -93,14 +117,15 @@ export function salaryScale(salaryEur: number, marks: ScaleMark[], doc: Document
 
   node('scale-track', 0);
   const labelled: number[] = [];
-  for (const mark of marks) {
-    const pct = at(mark.amountEur);
+  for (const group of groupMarks(marks, at)) {
+    const pct = at(group[0]!.amountEur);
     const tick = node('scale-tick', pct);
-    tick.title = `${mark.label}: ${shortEuro(mark.amountEur)}`;
-    if (mark.met) tick.dataset.met = '';
+    tick.title = group.map((m) => `${m.label}: ${shortEuro(m.amountEur)}`).join('\n');
+    // Green only when every threshold in the group is met.
+    if (group.every((m) => m.met)) tick.dataset.met = '';
     if (labelled.every((other) => Math.abs(other - pct) >= MIN_LABEL_GAP)) {
       labelled.push(pct);
-      node('scale-label', clampLabel(pct), shortEuro(mark.amountEur));
+      node('scale-label', clampLabel(pct), groupLabel(group.map((m) => m.amountEur)));
     }
   }
   const pct = at(salaryEur);

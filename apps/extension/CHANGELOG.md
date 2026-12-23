@@ -6,6 +6,19 @@ matches the tag's version.
 
 ## Unreleased
 
+### Accessibility
+
+- Keyboard: Tab now goes from the badge straight into the open panel. Focus stays on the control
+  you used when the panel refreshes (a category change, a recheck, Save), and open sections stay
+  open. On Saved jobs, focus returns to the page title after removing a job or marking changes read.
+- Screen readers hear each result once when it arrives, and "Job saved" after saving. The salary
+  chart's thresholds are listed as text, and buttons repeated per job name the job.
+- Contrast: every theme's text, chips, links, input edges and focus ring meet WCAG 2.2 AA (AAA for
+  text in High contrast). Tests check the theme colours, so a new palette must pass too.
+- Thresholds a few hundred euros apart share one tick with a range label ("€45.5–45.6k") instead
+  of two overlapping ticks.
+- On LinkedIn the badge sits above the messaging bar instead of covering it.
+
 ### New
 
 - Firefox support. The build writes `dist-firefox` beside `dist`, the same code with a manifest

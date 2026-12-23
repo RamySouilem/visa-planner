@@ -46,6 +46,12 @@ export function SalaryChart({ data }: { data: SavedJobsResponse }) {
         )}
       </ul>
 
+      {/* The plot draws threshold names only as positioned text; screen readers get them as a list. */}
+      <ul className="sr-only" aria-label="Thresholds">
+        {lines.map((l) => (
+          <li key={l.key}>{l.title}</li>
+        ))}
+      </ul>
       <div className="plot" style={{ ['--label-rows' as string]: labelRows }}>
         <div className="plot-labels" aria-hidden="true">
           {lines.map((l) => (
