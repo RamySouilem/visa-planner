@@ -18,7 +18,19 @@ export const GECKO_MIN_VERSION = '128.0';
 
 interface Manifest {
   background?: { service_worker?: string; scripts?: string[]; type?: string };
+  host_permissions?: string[];
+  optional_host_permissions?: string[];
   [key: string]: unknown;
+}
+
+/**
+ * Drops the port from a match pattern: "http://localhost:3000/*" becomes "http://localhost/*".
+ * Firefox accepts and shows a pattern with a port, but it matches nothing, so the API calls get
+ * no host access and fail CORS (bug 1362809; https://bugzilla.mozilla.org/show_bug.cgi?id=2052000).
+ * Without a port the pattern matches every port of the host.
+ */
+export function withoutPort(pattern: string): string {
+  return pattern.replace(/^([a-z*]+:\/\/[^/:]+):(\d+|\*)\//, '$1/');
 }
 
 /**
@@ -28,11 +40,13 @@ interface Manifest {
  * https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background
  */
 export function firefoxManifest(chrome: Manifest): Manifest {
-  const { background, ...rest } = chrome;
+  const { background, host_permissions, optional_host_permissions, ...rest } = chrome;
   const worker = background?.service_worker;
   if (!worker) throw new Error('The Chrome manifest has no background.service_worker to convert');
   return {
     ...rest,
+    ...(host_permissions ? { host_permissions: host_permissions.map(withoutPort) } : {}),
+    ...(optional_host_permissions ? { optional_host_permissions: optional_host_permissions.map(withoutPort) } : {}),
     background: { scripts: [worker], ...(background.type ? { type: background.type } : {}) },
     browser_specific_settings: {
       gecko: { id: GECKO_ID, strict_min_version: GECKO_MIN_VERSION },

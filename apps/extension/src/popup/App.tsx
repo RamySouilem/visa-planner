@@ -76,15 +76,17 @@ export function App() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    let origin: string;
+    let api: URL;
     try {
-      origin = `${new URL(profile.apiBaseUrl).origin}/*`;
+      api = new URL(profile.apiBaseUrl);
     } catch {
       setStatus({ kind: 'error', text: 'Enter a full API address, like http://localhost:3000' });
       return;
     }
-    // localhost:3000 is granted at install; any other API address needs the user's consent.
-    if (origin !== 'http://localhost:3000/*' && !(await chrome.permissions.request({ origins: [origin] }))) {
+    // localhost:3000 is in the manifest; any other API address needs the user's consent. The
+    // pattern leaves out the port: Firefox never matches a pattern that has one.
+    const pattern = `${api.protocol}//${api.hostname}/*`;
+    if (api.origin !== 'http://localhost:3000' && !(await chrome.permissions.request({ origins: [pattern] }))) {
       setStatus({ kind: 'error', text: 'Not saved: the browser needs access to that address' });
       return;
     }

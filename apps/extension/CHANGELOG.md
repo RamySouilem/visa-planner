@@ -17,6 +17,9 @@ matches the tag's version.
 
 ### Fixed
 
+- Firefox: "No answer from http://localhost:3000" while the API was running. Firefox shows a host
+  permission with a port as granted but never matches it, so the API calls failed CORS. The
+  Firefox manifest now asks for `http://localhost/*`.
 - No badge on LinkedIn when you opened Jobs from another LinkedIn page, because LinkedIn changes
   pages without a reload. Chrome asks no new permission for this.
 - A job page the extension can't read now shows "Can't read this job ad" instead of nothing.
