@@ -1,6 +1,6 @@
 import { countryFromLocation } from '../shared/country';
-import type { JobInfo } from '../shared/job';
-import { parseSalaryText } from '../shared/salary';
+import { htmlToText, type JobInfo } from '../shared/job';
+import { findSalaryInDescription, parseSalaryText } from '../shared/salary';
 
 /**
  * Reads a LinkedIn job ad without LinkedIn's class names, which change with every redesign.
@@ -88,6 +88,25 @@ function readBlock(block: Element, title: string): Found {
   return { title, location: place ? cleanPlace(place) || place : null, salaryText };
 }
 
+/** The heading above the ad's text, in LinkedIn's English and German interfaces. */
+const DESCRIPTION_HEADING = /^(about the job|info zum job|über den job|über die stelle|stellenbeschreibung|job description)$/i;
+
+/**
+ * The ad's description: the text after its "About the job" heading, one line per block, so
+ * "<strong>Gehalt:</strong> 60.000 €" stays one line. The heading may be wrapped, so the text is
+ * looked for after the heading and then after each wrapper.
+ */
+export function descriptionText(doc: Document): string | null {
+  const heading = Array.from(doc.querySelectorAll('h1, h2, h3, h4, [role="heading"]')).find((h) => DESCRIPTION_HEADING.test((h.textContent ?? '').replace(/\s+/g, ' ').trim()));
+  for (let node: Element | null = heading ?? null, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
+    let html = '';
+    for (let next = node.nextElementSibling; next; next = next.nextElementSibling) html += next.outerHTML;
+    const text = htmlToText(doc, html).trim();
+    if (text) return text;
+  }
+  return null;
+}
+
 export function extractLinkedInJob(doc: Document, url: string): JobInfo | null {
   const id = linkedInJobId(url);
   if (!id) return null;
@@ -111,10 +130,13 @@ export function extractLinkedInJob(doc: Document, url: string): JobInfo | null {
   const title = found[0]!.title;
   const rawLocation = found.find((f) => f.location)?.location ?? null;
   const salaryText = found.find((f) => f.salaryText)?.salaryText ?? null;
+  // The ad's own salary field first; without one, a salary stated in the description.
+  const fromField = salaryText ? parseSalaryText(salaryText) : null;
+  const description = fromField ? null : descriptionText(doc);
   return {
     title,
     location: rawLocation,
-    salary: salaryText ? parseSalaryText(salaryText) : null,
+    salary: fromField ?? (description ? findSalaryInDescription(description) : null),
     country: countryFromLocation(rawLocation),
   };
 }

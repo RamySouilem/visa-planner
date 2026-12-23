@@ -9,6 +9,8 @@ const result: CheckResult = {
   isco: { code: '2512', label: 'Software developers' },
   iscoSource: 'title',
   salaryUsedEur: 62_000,
+  salarySource: 'ad',
+  adSalary: { annualMinEur: 62_000, annualMaxEur: 62_000 },
   eligibility: {
     evaluatedOn: '2026-12-22',
     disclaimer: 'Not legal advice.',
@@ -274,8 +276,63 @@ describe('mountBadge', () => {
     badge.remove();
   });
 
+  describe('editing the salary', () => {
+    const fromDescription: CheckResult = { ...short, salarySource: 'description', adSalary: { annualMinEur: 48_300, annualMaxEur: 60_000 } };
+
+    it('says where the salary came from', () => {
+      expect(toBadgeView(fromDescription).salaryUsed).toEqual({ annualEur: 48_300, amount: '€48,300 / yr', source: 'From description, low end', range: '€48,300–€60,000', ad: null });
+      expect(toBadgeView(short).salaryUsed).toMatchObject({ source: null, ad: null });
+      expect(toBadgeView({ ...short, salarySource: 'user', salaryUsedEur: 50_000, adSalary: { annualMinEur: 48_300, annualMaxEur: 48_300 } }).salaryUsed).toMatchObject({
+        source: 'Yours',
+        ad: { annualEur: 48_300, amount: '€48,300' },
+      });
+      expect(toBadgeView({ ...short, salarySource: 'user', adSalary: null }).salaryUsed).toMatchObject({ source: 'Yours', ad: null });
+    });
+
+    it('opens a field with the figure, rechecks with the new one, and cancels with Escape', () => {
+      const typed: (number | null)[] = [];
+      const badge = mountBadge({ ...noop, onSalary: (value) => typed.push(value) });
+      badge.update(toBadgeView(fromDescription));
+      const root = badge.host.shadowRoot!;
+      root.querySelector<HTMLButtonElement>('.badge')!.click();
+      expect(root.querySelector('.salary-used')!.textContent).toContain('€48,300 / yr');
+      const edit = () => root.querySelector<HTMLButtonElement>('[aria-label="Edit salary"]')!;
+      edit().click();
+      const input = root.querySelector<HTMLInputElement>('.salary-edit input')!;
+      expect(input.value).toBe('48300');
+      expect(root.activeElement).toBe(input);
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(root.querySelector('.salary-edit')).toBeNull();
+      expect(root.activeElement).toBe(edit());
+      // The panel stays open: Escape only left the field.
+      expect(root.querySelector<HTMLElement>('.panel')!.hidden).toBe(false);
+
+      edit().click();
+      root.querySelector<HTMLInputElement>('.salary-edit input')!.value = '58000';
+      root.querySelector<HTMLFormElement>('.salary-edit')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(typed).toEqual([58_000]);
+      badge.remove();
+    });
+
+    it('offers the ad’s figure back after the user typed one', () => {
+      const typed: (number | null)[] = [];
+      const badge = mountBadge({ ...noop, onSalary: (value) => typed.push(value) });
+      badge.update(toBadgeView({ ...short, salarySource: 'user', salaryUsedEur: 50_000, adSalary: { annualMinEur: 48_300, annualMaxEur: 48_300 } }));
+      badge.host.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Use the ad\'s salary, €48,300"]')!.click();
+      expect(typed).toEqual([null]);
+      badge.remove();
+    });
+
+    it('shows the salary line without a threshold chart too', () => {
+      const badge = mountBadge(noop);
+      badge.update(toBadgeView(result));
+      expect(badge.host.shadowRoot!.querySelector('.salary-used')!.textContent).toContain('€62,000 / yr');
+      badge.remove();
+    });
+  });
+
   it('passes a typed salary back', () => {
-    let typed = 0;
+    let typed: number | null = 0;
     const badge = mountBadge({ ...noop, onSalary: (value) => (typed = value) });
     badge.update(toBadgeView({ ...result, salaryUsedEur: null, eligibility: null, netPay: null }));
     const root = badge.host.shadowRoot!;

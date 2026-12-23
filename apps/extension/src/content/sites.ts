@@ -43,10 +43,13 @@ export const PAGE_SELECTORS: Record<JobSite, PageSelectors> = {
       '.topcard__flavor--bullet',
     ],
     salary: ['.job-details-fit-level-preferences button', '.salary.compensation__salary', '.job-details-jobs-unified-top-card__job-insight'],
+    description: ['#job-details', '.jobs-description__content', '.description__text'],
   },
   stepstone: {
     title: ['[data-at="header-job-title"]', 'h1'],
     location: ['[data-at="metadata-location"]'],
     salary: ['[data-at="metadata-salary"]'],
+    // Guesses at StepStone's markup; its JSON-LD description is read first and usually has the text.
+    description: ['[data-at="job-ad-content"]', '[data-at="section-text-description-content"]'],
   },
 };

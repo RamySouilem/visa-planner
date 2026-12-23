@@ -82,6 +82,26 @@ describe('extractLinkedInJob', () => {
     });
   });
 
+  it('reads a salary from the description when the ad has no salary field', () => {
+    const doc = page(`
+      <div><a href="/jobs/view/78/">Backend Engineer</a><div>Acme GmbH</div><div>Berlin, Germany</div></div>
+      <div><div><h2>About the job</h2></div>
+        <div><p>We raised €40M last year.</p><ul><li><strong>Gehalt:</strong> 64.000 – 76.000 € brutto/Jahr</li><li>€1,500 learning budget</li></ul></div></div>`);
+    expect(extractLinkedInJob(doc, 'https://www.linkedin.com/jobs/view/78/')?.salary).toEqual({
+      annualMinEur: 64_000,
+      annualMaxEur: 76_000,
+      period: 'year',
+      fromDescription: true,
+    });
+  });
+
+  it('prefers the salary field over the description', () => {
+    const doc = page(`
+      <div><a href="/jobs/view/79/">Backend Engineer</a><div>Berlin, Germany</div><div>€65K/yr - €80K/yr</div></div>
+      <h2>About the job</h2><p>Gehalt: 50.000 € brutto/Jahr</p>`);
+    expect(extractLinkedInJob(doc, 'https://www.linkedin.com/jobs/view/79/')?.salary).toEqual({ annualMinEur: 65_000, annualMaxEur: 80_000, period: 'year' });
+  });
+
   it('finds an ad in another country', () => {
     const doc = page(`<div><a href="/jobs/view/5/">.NET developer</a><div>TGLAB</div><div>Vilnius, Vilniaus, Lithuania · 5 days ago · Over 100 applicants</div></div>`);
     expect(extractLinkedInJob(doc, 'https://www.linkedin.com/jobs/view/5/')).toMatchObject({ location: 'Vilnius, Vilniaus, Lithuania', country: 'LT' });
