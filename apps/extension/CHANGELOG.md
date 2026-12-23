@@ -17,6 +17,10 @@ matches the tag's version.
 
 ### Fixed
 
+- "Can't read this job ad" on LinkedIn's new job search. LinkedIn ads are now read by the ad's
+  id from the address and the link to the ad, not by class names, so a redesign is less likely to
+  break the badge. A location like "Germany (Remote)" counts as Germany, with national average
+  rent.
 - Firefox: "No answer from http://localhost:3000" while the API was running. Firefox shows a host
   permission with a port as granted but never matches it, so the API calls failed CORS. The
   Firefox manifest now asks for `http://localhost/*`.
