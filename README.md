@@ -1,11 +1,9 @@
-<p>
+<h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg">
-    <img src="docs/brand/logo.svg" width="280" alt="Visa Planner">
+    <img src="docs/brand/logo.svg" width="320" alt="Visa Planner">
   </picture>
-</p>
-
-# Visa Planner
+</h1>
 
 A visa and relocation planner for non-EU developers moving to Germany. Open a job ad on LinkedIn or
 StepStone and a badge shows whether the job qualifies for an EU Blue Card or another work permit,
