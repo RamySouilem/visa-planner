@@ -42,6 +42,8 @@ export interface BadgeView {
   notes: string[];
   sources: { label: string; url: string }[];
   needsSalary: boolean;
+  /** The salary the check used, which the user can correct. */
+  salaryUsed: SalaryUsedView | null;
   /** The salary against the thresholds that apply, with the gap to the next one. */
   salary: SalaryView | null;
   /** Where the monthly gross pay goes: tax, social insurance, rent and what is left. */
@@ -55,6 +57,18 @@ export interface BadgeView {
   /** What the check assumed about the user, e.g. "Degree · 3 yrs work · 3 yrs IT · age 30". */
   profile: string | null;
   disclaimer: string | null;
+}
+
+export interface SalaryUsedView {
+  annualEur: number;
+  /** e.g. "€62,000 / yr". */
+  amount: string;
+  /** Where the figure came from, when that is worth saying: "From description", "Yours". */
+  source: string | null;
+  /** The ad's range, e.g. "€60,000–€75,000", shown as the source's tooltip. */
+  range: string | null;
+  /** The ad's own figure, offered back after the user typed another one. */
+  ad: { annualEur: number; amount: string } | null;
 }
 
 export interface SalaryView {
@@ -108,6 +122,7 @@ const EMPTY: BadgeView = {
   notes: [],
   sources: [],
   needsSalary: false,
+  salaryUsed: null,
   salary: null,
   breakdown: null,
   category: null,
@@ -170,6 +185,22 @@ function salaryView(result: CheckResult): SalaryView | null {
   };
 }
 
+function salaryUsedView(result: CheckResult): SalaryUsedView | null {
+  const used = result.salaryUsedEur;
+  if (used === null) return null;
+  const ad = result.adSalary;
+  const isRange = ad !== null && ad.annualMaxEur > ad.annualMinEur;
+  const source =
+    result.salarySource === 'user' ? 'Yours' : result.salarySource === 'description' ? (isRange ? 'From description, low end' : 'From description') : isRange ? 'Low end' : null;
+  return {
+    annualEur: used,
+    amount: `${euro.format(used)} / yr`,
+    source,
+    range: isRange && result.salarySource !== 'user' ? `${euro.format(ad.annualMinEur)}–${euro.format(ad.annualMaxEur)}` : null,
+    ad: result.salarySource === 'user' && ad && ad.annualMinEur !== used ? { annualEur: ad.annualMinEur, amount: euro.format(ad.annualMinEur) } : null,
+  };
+}
+
 function breakdownView(result: CheckResult, rentEur: number | null): BadgeView['breakdown'] {
   const pay = result.netPay;
   if (!pay?.tax || !pay.contributions || pay.annualGrossCents === undefined) return null;
@@ -207,7 +238,6 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   const notes: string[] = [];
   // The category picker shows the category itself; a note is left only when there is none.
   if (!result.isco) notes.push('No job category, so shortage-occupation rules are skipped.');
-  if (result.salaryUsedEur !== null) notes.push(`Salary used: ${euro.format(result.salaryUsedEur)} a year, the low end of the range.`);
 
   const sources = new Map<string, string>();
   // Best route first: the badge shows the most favourable one.
@@ -253,6 +283,7 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   const view: BadgeView = {
     ...EMPTY,
     figures,
+    salaryUsed: salaryUsedView(result),
     salary: salaryView(result),
     breakdown: breakdownView(result, flat ? Number(flat.monthlyColdRentEur) : null),
     category: {

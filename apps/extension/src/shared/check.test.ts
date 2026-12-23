@@ -30,6 +30,15 @@ describe('runCheck', () => {
     expect(calls.map((c) => c.url)).toContain('http://localhost:3000/v1/rent?location=M%C3%BCnchen');
   });
 
+  it('says where the salary came from and keeps the ad’s range when the user overrides it', async () => {
+    const { fn } = fakeFetch();
+    const run = (request: Partial<Parameters<typeof runCheck>[0]>) => runCheck({ type: 'visa-planner/check', job, ...request }, DEFAULT_PROFILE, fn);
+    expect(await run({})).toMatchObject({ salarySource: 'ad', adSalary: { annualMinEur: 62_000, annualMaxEur: 78_000 } });
+    expect(await run({ job: { ...job, salary: { ...job.salary, fromDescription: true } } })).toMatchObject({ salarySource: 'description' });
+    expect(await run({ salaryOverrideEur: 70_000 })).toMatchObject({ salaryUsedEur: 70_000, salarySource: 'user', adSalary: { annualMinEur: 62_000 } });
+    expect(await run({ job: { ...job, salary: null } })).toMatchObject({ salarySource: null, adSalary: null });
+  });
+
   it('only fetches rent and a salary suggestion when the ad has no salary', async () => {
     const { fn, calls } = fakeFetch();
     const result = await runCheck({ type: 'visa-planner/check', job: { ...job, salary: null } }, DEFAULT_PROFILE, fn);

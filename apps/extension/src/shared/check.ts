@@ -45,7 +45,10 @@ export async function runCheck(
   const corrected = override !== undefined;
   const isco = corrected ? (typeof override === 'string' ? iscoOption(override) : null) : guessIsco(request.job.title);
   const iscoSource = corrected ? ('user' as const) : ('title' as const);
-  const salary = request.salaryOverrideEur ?? request.job.salary?.annualMinEur ?? null;
+  const ad = request.job.salary;
+  const salary = request.salaryOverrideEur ?? ad?.annualMinEur ?? null;
+  const salarySource = request.salaryOverrideEur !== undefined ? ('user' as const) : ad ? (ad.fromDescription ? ('description' as const) : ('ad' as const)) : null;
+  const adSalary = ad ? { annualMinEur: ad.annualMinEur, annualMaxEur: ad.annualMaxEur } : null;
 
   try {
     const rentPromise = request.job.location
@@ -61,7 +64,7 @@ export async function runCheck(
         rentPromise,
         json<TypicalPayResponse>(fetchFn, cache, `${base}/v1/pay/typical?${query}`).catch(() => null),
       ]);
-      return { ok: true, profile, isco, iscoSource, salaryUsedEur: null, eligibility: null, netPay: null, rent, salarySuggestion };
+      return { ok: true, profile, isco, iscoSource, salaryUsedEur: null, salarySource: null, adSalary, eligibility: null, netPay: null, rent, salarySuggestion };
     }
 
     const annualSalaryEur = Math.round(salary * 100) / 100;
@@ -82,7 +85,7 @@ export async function runCheck(
       }).catch(() => null),
       rentPromise,
     ]);
-    return { ok: true, profile, isco, iscoSource, salaryUsedEur: annualSalaryEur, eligibility, netPay, rent };
+    return { ok: true, profile, isco, iscoSource, salaryUsedEur: annualSalaryEur, salarySource, adSalary, eligibility, netPay, rent };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

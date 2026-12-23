@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { extractJob } from './job';
 
-const selectors = { title: ['h1'], location: ['.location'], salary: ['.salary'] };
+const selectors = { title: ['h1'], location: ['.location'], salary: ['.salary'], description: ['.description'] };
 
 const page = (body: string) => {
   document.documentElement.innerHTML = `<head></head><body>${body}</body>`;
@@ -31,6 +31,27 @@ describe('extractJob', () => {
       salary: { annualMinEur: 62_000, annualMaxEur: 78_000, period: 'year' },
       country: 'DE',
     });
+  });
+
+  it('reads a salary from the JSON-LD description when there is no baseSalary', () => {
+    const doc = page(jsonLd({ '@type': 'JobPosting', title: 'Dev', description: '<p>Unser Umsatz: 12 Mio. €</p><p><b>Vergütung:</b> 4.800 € brutto monatlich</p>' }));
+    expect(extractJob(doc, selectors)?.salary).toEqual({ annualMinEur: 57_600, annualMaxEur: 57_600, period: 'month', fromDescription: true });
+  });
+
+  it('prefers a salary field on the page over the description', () => {
+    const doc = page(`${jsonLd({ '@type': 'JobPosting', title: 'Dev', description: '<p>Gehalt 50.000 € p.a.</p>' })}<div class="salary">60.000 € pro Jahr</div>`);
+    expect(extractJob(doc, selectors)?.salary).toEqual({ annualMinEur: 60_000, annualMaxEur: 60_000, period: 'year' });
+  });
+
+  it('reads the page description without JSON-LD', () => {
+    const doc = page('<h1>Dev</h1><div class="description"><p>Salary: <strong>€70k–€85k</strong> per year</p></div>');
+    expect(extractJob(doc, selectors)?.salary).toMatchObject({ annualMinEur: 70_000, annualMaxEur: 85_000, fromDescription: true });
+  });
+
+  it('runs nothing from the JSON-LD description', () => {
+    const doc = page(jsonLd({ '@type': 'JobPosting', title: 'Dev', description: '<img src=x onerror="window.__pwned=1"><p>Gehalt 60.000 €</p>' }));
+    expect(extractJob(doc, selectors)?.salary?.annualMinEur).toBe(60_000);
+    expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined();
   });
 
   it('reads the country from JSON-LD, or from the end of the location line', () => {

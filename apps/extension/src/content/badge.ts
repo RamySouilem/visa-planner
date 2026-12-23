@@ -2,7 +2,7 @@ import { FONT_FAMILY, MARK_SVG } from '../shared/brand';
 import { CHART_CSS, salaryScale, segmentedBar } from '../shared/charts';
 import { iconSvg } from '../shared/icons';
 import { THEME_CSS, type Theme } from '../shared/theme';
-import { LOADING_VIEW, type BadgeView, type SalaryView } from './view';
+import { LOADING_VIEW, type BadgeView, type SalaryUsedView, type SalaryView } from './view';
 
 const STYLE = `
   :host { all: initial; }
@@ -143,6 +143,12 @@ const STYLE = `
   .suggestion-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 10px; }
   .suggestion-row .link { flex: none; white-space: nowrap; }
   .suggestion-row p { margin: 0; }
+  .salary-used { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .salary-used .icon-button { flex: none; margin: -4px 0; }
+  .salary-used .link.small { flex: none; white-space: nowrap; }
+  .salary-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+  .salary-amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+  form.salary-edit { flex: 1; margin: 0; align-items: center; }
 `;
 
 const CHEVRON_ICON = `<svg class="chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -175,7 +181,8 @@ export interface BadgeHandle {
  * ours cannot leak into the page. All text goes through textContent.
  */
 export interface BadgeActions {
-  onSalary(annualEur: number): void;
+  /** The user entered a salary; null goes back to the ad's own figure. */
+  onSalary(annualEur: number | null): void;
   /** The user corrected the job category: an ISCO-08 code, or null for "none of these". */
   onCategory(isco08Code: string | null): void;
   onOpenSettings(): void;
@@ -325,7 +332,9 @@ function renderPanel(
 
   if (view.needsSalary) nodes.push(renderSalaryForm(view, actions, announce));
 
-  if (view.salary) nodes.push(salarySection(view.salary));
+  const used = view.salaryUsed ? salaryUsedRow(view.salaryUsed, actions) : null;
+  if (view.salary) nodes.push(salarySection(view.salary, used));
+  else if (used) nodes.push(section(used));
 
   if (view.figures.length > 0) {
     const list = el('dl');
@@ -414,7 +423,83 @@ function renderPanel(
   return nodes;
 }
 
-function salarySection(salary: SalaryView): HTMLElement {
+/**
+ * The salary the check used, with where it came from and a pencil to correct it. The pencil
+ * swaps the line for a field holding the figure; Check rechecks, Escape or the cross puts the
+ * line back.
+ */
+function salaryUsedRow(used: SalaryUsedView, actions: BadgeActions): HTMLElement {
+  const row = el('div', null, 'salary-used');
+  const show = (focus: boolean) => {
+    const text = el('p', null, 'salary-text');
+    text.append(el('span', used.amount, 'salary-amount'));
+    if (used.source) {
+      const source = el('span', used.source, 'muted small');
+      if (used.range) {
+        source.title = used.range;
+        source.append(el('span', ` (${used.range})`, 'sr-only'));
+      }
+      text.append(source);
+    }
+    const controls: Node[] = [];
+    if (used.ad) {
+      const ad = used.ad;
+      const back = focusKey(el('button', `Ad: ${ad.amount}`, 'link small'), 'salary-ad');
+      back.type = 'button';
+      back.setAttribute('aria-label', `Use the ad's salary, ${ad.amount}`);
+      back.addEventListener('click', () => actions.onSalary(null));
+      controls.push(back);
+    }
+    const edit = focusKey(el('button', null, 'link icon-button'), 'salary-edit');
+    edit.type = 'button';
+    edit.innerHTML = iconSvg('pencil'); // static markup from icons.ts
+    edit.setAttribute('aria-label', 'Edit salary');
+    edit.title = 'Edit salary';
+    edit.addEventListener('click', () => editing());
+    controls.push(edit);
+    row.replaceChildren(text, ...controls);
+    if (focus) edit.focus();
+  };
+  const editing = () => {
+    const form = el('form', null, 'salary-edit');
+    form.setAttribute('aria-label', 'Edit salary');
+    const input = focusKey(el('input'), 'salary-edit');
+    input.type = 'number';
+    input.min = '1';
+    input.inputMode = 'numeric';
+    input.value = String(used.annualEur);
+    input.setAttribute('aria-label', 'Annual gross salary in euros');
+    const submit = focusKey(el('button', 'Check', 'primary'), 'salary-edit');
+    submit.type = 'submit';
+    const cancel = el('button', null, 'link icon-button');
+    cancel.type = 'button';
+    cancel.innerHTML = CLOSE_ICON; // static markup, no page or API text
+    cancel.setAttribute('aria-label', 'Cancel');
+    cancel.title = 'Cancel';
+    cancel.addEventListener('click', () => show(true));
+    form.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      // Escape leaves the field, not the whole panel.
+      event.stopPropagation();
+      show(true);
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const value = Number(input.value);
+      if (!Number.isFinite(value) || value <= 0) return;
+      if (value === used.annualEur) show(true);
+      else actions.onSalary(value);
+    });
+    form.append(input, submit, cancel);
+    row.replaceChildren(form);
+    input.focus();
+    input.select();
+  };
+  show(false);
+  return row;
+}
+
+function salarySection(salary: SalaryView, used: HTMLElement | null): HTMLElement {
   const gap = el('p', null, 'gap');
   gap.dataset.tone = salary.tone;
   gap.append(el('span', null, 'dot'), el('span', salary.summary));
@@ -433,7 +518,7 @@ function salarySection(salary: SalaryView): HTMLElement {
   summary.innerHTML = CHEVRON_ICON; // static markup, no page or API text
   summary.append(el('span', `Thresholds (${salary.rows.length})`));
   more.append(summary, table);
-  return section(gap, salaryScale(salary.salaryEur, salary.marks), more);
+  return section(...(used ? [used] : []), gap, salaryScale(salary.salaryEur, salary.marks), more);
 }
 
 function categoryPicker(category: NonNullable<BadgeView['category']>, actions: BadgeActions): HTMLElement {
