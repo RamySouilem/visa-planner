@@ -97,7 +97,7 @@ describe('toBadgeView', () => {
     expect(view.figures.map((f) => f.value)).toEqual(['€3,200 / month', '€773 / month']);
     expect(view.figures[1]?.detail).toBe('Munich census average, cold, 2022');
     expect(view.routes.map((r) => r.name)).toEqual(['Skilled worker']);
-    expect(view.profile).toBe('University degree, 3 years of work, 3 years in IT, age 30');
+    expect(view.profile).toBe('Degree · 3 yrs work · 3 yrs IT · age 30');
   });
 
   it('labels an asking rent as such', () => {
@@ -121,7 +121,7 @@ describe('toBadgeView', () => {
   it('says so when every threshold is met', () => {
     const salary = { ...short.eligibility!.salary!, next: null, milestones: [milestone('DE_BLUE_CARD_STANDARD', 'EU Blue Card', 5_070_000, 6_000_000)] };
     const view = toBadgeView({ ...short, eligibility: { ...short.eligibility!, salary } });
-    expect(view.salary).toMatchObject({ summary: 'Above every salary threshold for you', tone: 'green' });
+    expect(view.salary).toMatchObject({ summary: 'Above every threshold', tone: 'green' });
   });
 
   it('leaves the salary chart out when the API sends no thresholds', () => {
@@ -130,12 +130,12 @@ describe('toBadgeView', () => {
 
   it('splits the monthly gross into tax, social insurance, rent and what is left', () => {
     const view = toBadgeView(short);
-    expect(view.breakdown?.total).toBe('€4,025 gross / month');
+    expect(view.breakdown?.total).toBe('€4,025 / month');
     expect(view.breakdown?.parts.map((p) => [p.label, p.amount])).toEqual([
-      ['Income tax', '€692'],
-      ['Social insurance', '€833'],
-      ['Rent (cold)', '€773'],
-      ['Left after rent', '€1,727'],
+      ['Tax', '€692'],
+      ['Insurance', '€833'],
+      ['Rent', '€773'],
+      ['Left', '€1,727'],
     ]);
     expect(view.breakdown?.note).toBeNull();
   });
@@ -143,8 +143,8 @@ describe('toBadgeView', () => {
   it('caps the rent at the net pay and says so', () => {
     const rent = { ...short.rent!, estimates: [{ rooms: 2, sizeM2: 60, monthlyColdRentEur: '3000.00' }] };
     const view = toBadgeView({ ...short, rent });
-    expect(view.breakdown?.parts.map((p) => p.label)).toEqual(['Income tax', 'Social insurance', 'Rent (cold)']);
-    expect(view.breakdown?.note).toBe('The average rent here is more than the net pay.');
+    expect(view.breakdown?.parts.map((p) => p.label)).toEqual(['Tax', 'Insurance', 'Rent']);
+    expect(view.breakdown?.note).toBe('Average rent here is more than the net pay.');
   });
 
   it('offers every job category and marks a correction by the user', () => {
@@ -152,7 +152,9 @@ describe('toBadgeView', () => {
     const corrected = toBadgeView({ ...result, isco: null, iscoSource: 'user' });
     expect(corrected.category).toMatchObject({ selected: '', corrected: true });
     expect(corrected.category?.options.at(-1)).toEqual({ value: '', label: 'None of these' });
-    expect(corrected.notes[0]).toMatch(/^You set the job category to none/);
+    expect(corrected.notes[0]).toMatch(/^No job category/);
+    // A category that is set is shown by the picker, not repeated as a note.
+    expect(toBadgeView(result).notes.some((n) => n.includes('category'))).toBe(false);
   });
 
   it('labels a provisional net pay as an estimate in the badge and the panel', () => {
@@ -203,7 +205,7 @@ describe('toBadgeView', () => {
   it('shows API errors', () => {
     const view = toBadgeView({ ok: false, error: 'boom' });
     expect(view).toMatchObject({ tone: 'grey', label: 'Visa Planner is offline', notes: [] });
-    expect(view.error).toMatch(/^boom\. Check that the API is running/);
+    expect(view.error).toMatch(/^boom\. Is the API running/);
   });
 });
 
@@ -241,9 +243,9 @@ describe('mountBadge', () => {
     const routes = Array.from(root.querySelectorAll<HTMLDetailsElement>('.routes details'));
     expect(routes.every((d) => !d.open)).toBe(true);
     expect(routes.map((d) => d.querySelector('summary')!.textContent)).toEqual(['EU Blue CardLikely', 'Skilled workerNot eligible']);
-    expect(routes[0]!.querySelector('.basis')!.textContent).toBe('Legal basis: Section 18g(1) AufenthG');
+    expect(routes[0]!.querySelector('.basis')!.textContent).toBe('Section 18g(1) AufenthG');
     expect(root.querySelector('.panel')!.textContent).not.toContain('§');
-    (Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Edit') as HTMLButtonElement).click();
+    root.querySelector<HTMLButtonElement>('button[aria-label="Edit your profile in Settings"]')!.click();
     expect(opened).toBe(true);
     badge.remove();
   });
@@ -254,11 +256,11 @@ describe('mountBadge', () => {
     badge.update(outsideGermanyView('Lithuania'));
     expect(root.querySelector('button.badge')!.textContent).toBe('Germany only for now');
     expect(root.querySelector('.heading')!.textContent).toBe('This job is in Lithuania');
-    expect(root.querySelector('.panel')!.textContent).toContain('German visas, tax and rent only');
-    expect(root.querySelector('.panel')!.textContent).not.toContain('Save job');
+    expect(root.querySelector('.panel')!.textContent).toContain('Only German jobs are checked');
+    expect(root.querySelector('.panel')!.textContent).not.toContain('Save');
     badge.update(UNREADABLE_VIEW);
     expect(root.querySelector('button.badge')!.textContent).toBe('Can’t read this job ad');
-    expect(root.querySelector('.panel')!.textContent).toContain('Reload the page');
+    expect(root.querySelector('.panel')!.textContent).toContain('Reload');
     badge.remove();
   });
 
@@ -297,7 +299,7 @@ describe('mountBadge', () => {
     expect(root.querySelectorAll('.scale-tick[data-met]')).toHaveLength(1);
     expect(root.querySelector('.scale-value')!.textContent).toBe('€48.3k');
     expect(root.querySelectorAll('.bar-part')).toHaveLength(4);
-    expect(Array.from(root.querySelectorAll('.legend tr')).map((r) => r.textContent)).toContain('Left after rent€1,72743%');
+    expect(Array.from(root.querySelectorAll('.legend tr')).map((r) => r.textContent)).toContain('Left€1,72743%');
     badge.remove();
   });
 
@@ -384,13 +386,13 @@ describe('mountBadge', () => {
     badge.update(toBadgeView(result));
     const root = badge.host.shadowRoot!;
     const find = (text: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text) as HTMLButtonElement;
-    find('Save job').click();
+    find('Save').click();
     expect(saves).toBe(1);
     badge.setSave({ kind: 'saving' });
     expect(find('Saving…').getAttribute('aria-disabled')).toBe('true');
     badge.setSave({ kind: 'saved' });
     badge.update(toBadgeView(result));
-    expect(root.querySelector('.saved-mark')!.textContent).toBe('✓ Saved');
+    expect(root.querySelector('.saved-mark')!.textContent).toBe('Saved, alerts on');
     find('Saved jobs').click();
     expect(opened).toBe(true);
     badge.setSave({ kind: 'error', message: 'Not saved: No answer from http://localhost:3000' });
@@ -465,7 +467,7 @@ describe('badge accessibility', () => {
     badge.update(toBadgeView(result));
     const root = open(badge);
     const find = (text: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text) as HTMLButtonElement;
-    find('Save job').focus();
+    find('Save').focus();
     badge.setSave({ kind: 'saving' });
     expect(root.activeElement).toBe(find('Saving…'));
     badge.setSave({ kind: 'saved' });

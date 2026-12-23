@@ -56,3 +56,5 @@ button:hover { filter: brightness(1.08); }
 
 .logo { display: inline-flex; align-items: center; gap: 8px; }
 .logo .mark { flex: none; color: var(--text); }
+.saved-link { display: inline-flex; align-items: center; gap: 6px; }
+.icon { flex: none; }

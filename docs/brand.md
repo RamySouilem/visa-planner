@@ -64,6 +64,28 @@ matters more here than a separate display face. Its zero has a slash.
   root can't declare `@font-face`. If a page blocks it, the system font takes over.
 - Figures are tabular (`font-variant-numeric: tabular-nums`) wherever amounts line up.
 
+## Voice: brief, or an icon
+
+Say it in as few words as possible, and use an icon where one is clear on its own.
+
+- Labels are a word or two ("Tax", "Rent", "Routes", "Save"). Sentences are for what can't be a
+  label: a warning, an error, the disclaimer.
+- Don't repeat what the screen already shows. For example, the job category picker shows the
+  category, so no note above it names the category again.
+- Keep a word next to an icon wherever the icon alone could be read two ways (Save, Saved jobs).
+  An icon-only control has an `aria-label` that names what it does ("Edit your profile in
+  Settings"), and every icon is `aria-hidden`.
+- Never cut the official sources, the "estimate" labels or the disclaimer. Shorten their wording
+  instead.
+
+### Icons
+
+Icons follow the mark: filled shapes on a 16-unit grid with square ends and no outlines, drawn
+in the text colour. They live in
+[`apps/extension/src/shared/icons.ts`](../apps/extension/src/shared/icons.ts): bookmark (save),
+check (saved), bell (alerts), external (opens a new tab), person (profile) and pencil (edit).
+Add a new icon there, in the same style, only when a word would be longer and no clearer.
+
 ## How it was made
 
 The identity came out of a brand-identity skill run with three directions: Threshold, Entry Stamp

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { loadProfile, saveProfile } from '../shared/profile';
+import { Icon } from '../shared/Icon';
 import { Logo } from '../shared/Logo';
 import { THEMES } from '../shared/theme';
 import { DEFAULT_PROFILE, type Profile } from '../shared/types';
@@ -92,7 +93,7 @@ export function App() {
       return;
     }
     await saveProfile(profile);
-    setStatus({ kind: 'ok', text: 'Saved. Open job ads and your saved jobs update by themselves.' });
+    setStatus({ kind: 'ok', text: 'Saved. Open job ads update by themselves.' });
     setApi('checking');
     setApi(await ping(profile.apiBaseUrl));
   };
@@ -102,18 +103,17 @@ export function App() {
       <h1>
         <Logo />
       </h1>
-      <p>Fill in your background once. Then open a job ad on LinkedIn or StepStone to see your visa routes, net pay and rent.</p>
+      <p>Your background, for every job ad on LinkedIn and StepStone.</p>
       <p>
         <a className="saved-link" href="saved.html" target="_blank" rel="noopener">
+          <Icon name="bookmark" />
           Saved jobs
-        </a>{' '}
-        rechecked when the rules change.
+        </a>
       </p>
       {!siteAccess && (
         <div className="access" role="alert">
           <p>
-            The browser hasn’t given Visa Planner access to LinkedIn, StepStone and the API on localhost, so no badge can
-            appear on job ads.
+            No access yet to LinkedIn, StepStone and the local API, so no badge shows.
           </p>
           <button type="button" onClick={() => void allowSites()}>
             Allow access
