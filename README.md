@@ -5,7 +5,7 @@ StepStone and a browser badge tells you whether the job qualifies for an EU Blue
 work permit, what you would take home each month after tax, and what rent costs in that city.
 Every rule and threshold links to the official source it comes from.
 
-**Status:** V1 done for Germany ([extension 0.2.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.2.0)). Runs locally.
+**Status:** V1 done for Germany ([extension 0.3.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.3.0)). Runs locally.
 
 ![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
 
@@ -62,7 +62,7 @@ cp .env.example .env
 docker compose up -d          # PostgreSQL and Redis (Redis is not used yet)
 pnpm install                  # also generates the Prisma client
 pnpm --filter @visa-planner/api db:deploy   # apply migrations
-pnpm --filter @visa-planner/api db:seed     # load the sourced 2026 thresholds
+pnpm --filter @visa-planner/api db:seed     # load the sourced 2026 and 2027 thresholds
 pnpm test                     # unit tests (API and extension)
 pnpm --filter @visa-planner/api test:e2e    # API tests against the local database
 pnpm --filter @visa-planner/api start:dev
@@ -83,9 +83,11 @@ Load the extension: download the zip from
 mode and choose **Load unpacked** with the unzipped folder (or `apps/extension/dist`). The badge
 needs the API running on `http://localhost:3000`.
 
-To publish a release, set the version in `apps/extension/public/manifest.json`, merge, and push a
-tag `extension-v<version>`; the
-[release workflow](.github/workflows/release-extension.yml) tests, builds and attaches the zip.
+To publish a release, set the version in `apps/extension/public/manifest.json` and
+`apps/extension/package.json`, add a section for it to the
+[changelog](apps/extension/CHANGELOG.md), merge, and push a tag `extension-v<version>`; the
+[release workflow](.github/workflows/release-extension.yml) tests, builds and attaches the
+zip, with that changelog section as the release notes.
 
 ### How the extension works
 
