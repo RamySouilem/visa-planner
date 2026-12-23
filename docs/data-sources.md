@@ -1,8 +1,9 @@
 # Data sources (Germany)
 
-Rule for this project: no number goes into the code or the database without a cited source and a
-valid-from date. Rules, thresholds, tax and pay come from official sources; most city rents come from
-the GREIX index of the Kiel Institute, a research institute (see [Rent](#rent)). This page lists the sources used for V1. Last checked: 2026-12-22.
+Rule for this project: no rule or threshold goes into the code or the database without an official
+source and a valid-from date. Market figures such as asking rents, where no official figure is current
+enough, need a cited source and a date too; most city rents come from the GREIX index of the
+Kiel Institute, a research institute (see [Rent](#rent)). This page lists the sources used for V1. Last checked: 2026-12-22.
 
 ## How the thresholds are derived
 

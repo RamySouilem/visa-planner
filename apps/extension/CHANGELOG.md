@@ -15,7 +15,8 @@ On `main`, not in a release yet.
 - Edit the salary of any ad, and go back to the ad's figure. A salary written only in the
   description is read from there.
 - Rent is the asking rent for new lettings (GREIX, Kiel Institute), not the 2022 census, and the
-  panel says which one it shows.
+  panel says which one it shows. The panel's list is now called Sources, as not every source is
+  an official body.
 
 ### Accessibility
 
