@@ -16,10 +16,6 @@ updates:
     directory: /workers
     schedule:
       interval: weekly
-  - package-ecosystem: terraform
-    directory: /infra
-    schedule:
-      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -44,8 +44,8 @@ flowchart LR
 - **Numbers are data, rules are code.** Every threshold is a database row with its source URL, legal
   basis and valid-from date; the rules engine is a tested TypeScript module that reads them.
 - **It runs locally and costs nothing.** The database, the API and the watcher all run in docker
-  compose; for development the API also runs with Node and hot reload. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
-  later, and `infra/` already holds its Terraform skeleton, checked in CI.
+  compose; for development the API also runs with Node and hot reload. Nothing is hosted: there is
+  no cloud deployment.
 - **Saved jobs are rechecked through a queue.** A separate worker process
   (`src/worker.ts`, same code base as the API) runs an hourly rules check on BullMQ's job
   scheduler. It fingerprints every sourced value in force today; a new row, or a stored row coming
@@ -64,13 +64,12 @@ flowchart LR
 | `apps/extension` | Browser extension: badge on job pages, popup | React, TypeScript, Vite, Manifest V3 |
 | `apps/api` | REST API: eligibility, net pay, sources, saved jobs; queue worker | NestJS, Prisma, PostgreSQL, BullMQ on Redis, Vitest |
 | `workers` | Source watcher and future parsers | Python 3.13, uv, ruff, pytest |
-| `infra` | Terraform skeleton for a later AWS deployment (no resources) | Terraform |
 | `docs` | Data sources and design notes | Markdown |
 
 ## Getting started
 
 Requirements: Node.js 22, pnpm 10 (`corepack enable`), Python 3.13 with [uv](https://docs.astral.sh/uv/),
-Docker, and Terraform 1.9 or later for `infra`.
+and Docker.
 
 ```bash
 cp .env.example .env
@@ -184,7 +183,7 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M7 Screenshots, demo and extension zip on GitHub Releases
 - [x] M8 Saved jobs with change alerts, rechecked through BullMQ on Redis
 
-Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget alarm), more countries, a visa-sponsor signal, document checklists and timelines.
+Later: more countries, a visa-sponsor signal, document checklists and timelines.
 
 ## Screenshots
 
