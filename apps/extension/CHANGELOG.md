@@ -38,6 +38,15 @@ the badge doesn't show or misreads an ad.
   of two overlapping ticks.
 - On LinkedIn the badge sits above the messaging bar instead of covering it.
 
+### Brand
+
+- A brand identity, Threshold: a mark of a pay bar running through an upright threshold line, ink
+  and one violet, and the Atkinson Hyperlegible Next typeface. See [docs/brand.md](../../docs/brand.md).
+- Toolbar and store icons. The extension had none before.
+- The panel header, the badge, Settings and Saved jobs carry the mark and the name. All five themes
+  use the new palette and still pass the contrast tests; the mark's violet is checked too.
+- The font ships inside the extension (OFL 1.1), so no request goes to a font service.
+
 ### New
 
 - Firefox support. The build writes `dist-firefox` beside `dist`, the same code with a manifest

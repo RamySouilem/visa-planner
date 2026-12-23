@@ -1,3 +1,10 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg">
+    <img src="docs/brand/logo.svg" width="280" alt="Visa Planner">
+  </picture>
+</p>
+
 # Visa Planner
 
 A visa and relocation planner for non-EU developers moving to Europe. Open a job ad on LinkedIn or
@@ -11,7 +18,9 @@ notification when a rule change alters its result.
 ![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
 
 *The badge on two sample job pages, with answers from a local API run: an ad with a salary and its
-panel, then an ad without a salary where you type one in. More [screenshots](#screenshots) below.*
+panel, then an ad without a salary where you type one in. More [screenshots](#screenshots) below.
+The demo predates the brand identity; the logo, colours and type are described in
+[docs/brand.md](docs/brand.md).*
 
 ## Architecture
 
@@ -218,8 +227,8 @@ Later: more countries, a visa-sponsor signal, document checklists and timelines.
 ## Screenshots
 
 The panel leads with the most favourable route, then net pay, rent, every route checked (with its
-reasons and legal basis folded inside) and the official sources. These screenshots predate the
-salary charts shown further down:
+reasons and legal basis folded inside) and the official sources. This screenshot predates the
+salary charts and the brand identity shown further down:
 
 ![Visa Planner badge and panel on a sample job ad](docs/screenshots/extension-badge.png)
 
@@ -228,7 +237,8 @@ in the Light, Dark, Dim and High contrast themes:
 
 ![Settings in the four themes](docs/screenshots/settings-themes.png)
 
-The panel in System (dark here), Light, Dark, Dim and High contrast:
+The lower half of the panel in Light, Dark, Dim and High contrast: every route checked, Save, how
+the ad was read, the official sources and the profile used:
 
 ![The panel in each theme](docs/screenshots/panel-themes.png)
 
@@ -240,7 +250,7 @@ insurance, rent and what's left):
 
 Saved jobs, with two of them rechecked on the 2027 rules (the worker was run for 1 January 2027
 to show the alerts). Each dot is a job's salary; solid lines are the Blue Card thresholds in force,
-dashed lines the 2027 ones:
+dashed lines the 2027 ones. This screenshot and the two after it predate the brand identity:
 
 ![Saved jobs page with alerts and the salary chart](docs/screenshots/saved-jobs.png)
 
