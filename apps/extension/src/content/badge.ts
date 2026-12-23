@@ -1,5 +1,6 @@
 import { FONT_FAMILY, MARK_SVG } from '../shared/brand';
 import { CHART_CSS, salaryScale, segmentedBar } from '../shared/charts';
+import { iconSvg } from '../shared/icons';
 import { THEME_CSS, type Theme } from '../shared/theme';
 import { LOADING_VIEW, type BadgeView, type SalaryView } from './view';
 
@@ -33,6 +34,10 @@ const STYLE = `
   .badge:hover { transform: translateY(-1px); }
   .badge:active { transform: none; }
   .mark { display: block; flex: none; color: var(--text); }
+  .icon { display: inline-block; flex: none; vertical-align: -2px; }
+  .with-icon { display: flex; align-items: center; gap: 6px; }
+  .icon-button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); }
+  .icon-button:hover { background: var(--raised); color: var(--text); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); flex: none; }
   .label { font-weight: 600; }
   .detail { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -108,7 +113,7 @@ const STYLE = `
   a, .link { color: var(--accent); text-underline-offset: 2px; }
   .link { padding: 0; border: 0; background: none; cursor: pointer; font-weight: 600; }
   .link:hover { text-decoration: underline; }
-  .profile { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .profile { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .error { margin-bottom: 8px; }
 
   .gap { display: flex; gap: 8px; align-items: baseline; font-weight: 600; }
@@ -131,6 +136,7 @@ const STYLE = `
   }
   select:focus-visible { outline-offset: 0; border-color: var(--ring); }
   .save { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .save .primary { display: inline-flex; align-items: center; gap: 6px; }
   .save .primary[aria-disabled="true"] { opacity: .6; cursor: default; filter: none; }
   .saved-mark { color: var(--green); font-weight: 600; }
   .save .link, .save .primary { flex: none; white-space: nowrap; }
@@ -315,7 +321,7 @@ function renderPanel(
   const nodes: Node[] = [header];
 
   if (view.message) nodes.push(section(el('p', view.message)));
-  if (view.error) nodes.push(section(el('p', view.error, 'error'), settingsButton('Open settings', actions)));
+  if (view.error) nodes.push(section(el('p', view.error, 'error'), settingsButton('Settings', actions)));
 
   if (view.needsSalary) nodes.push(renderSalaryForm(view, actions, announce));
 
@@ -354,19 +360,20 @@ function renderPanel(
       summary.append(el('span', route.name, 'route-name'), chip);
       const body = el('div', null, 'route-body');
       if (route.reasons.length > 0) body.append(textList(route.reasons, 'reasons'));
-      body.append(el('div', `Legal basis: ${route.legalBasis}`, 'muted small basis'));
+      body.append(el('div', route.legalBasis, 'muted small basis'));
       details.append(summary, body);
       const item = el('li');
       item.append(details);
       list.append(item);
     }
-    nodes.push(section(el('h3', 'Routes checked'), list));
+    nodes.push(section(el('h3', 'Routes'), list));
   }
 
   if (view.saveable) nodes.push(saveSection);
 
   if (view.notes.length > 0 || view.category) {
-    const children: Node[] = [el('h3', 'How this ad was read'), textList(view.notes, 'list small')];
+    const children: Node[] = [el('h3', 'From the ad')];
+    if (view.notes.length > 0) children.push(textList(view.notes, 'list small'));
     if (view.category) children.push(categoryPicker(view.category, actions));
     nodes.push(section(...children));
   }
@@ -379,6 +386,9 @@ function renderPanel(
       link.href = source.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
+      // Opens in a new tab: said by the icon, and to screen readers by the hidden word.
+      link.insertAdjacentHTML('beforeend', ' ' + iconSvg('external', 12)); // static markup from icons.ts
+      link.append(el('span', ' (new tab)', 'sr-only'));
       const item = el('li');
       item.append(link);
       list.append(item);
@@ -388,10 +398,14 @@ function renderPanel(
 
   if (view.profile) {
     const row = el('div', null, 'profile');
-    const text = el('div');
-    text.append(el('h3', 'Checked for your profile'), el('p', view.profile, 'small'));
-    const edit = settingsButton('Edit', actions);
+    const text = el('p', null, 'small with-icon');
+    text.innerHTML = iconSvg('person'); // static markup from icons.ts
+    text.append(el('span', `Checked for: ${view.profile}`));
+    const edit = settingsButton('', actions);
+    edit.classList.add('icon-button');
+    edit.innerHTML = iconSvg('pencil'); // static markup from icons.ts
     edit.setAttribute('aria-label', 'Edit your profile in Settings');
+    edit.title = 'Edit profile';
     row.append(text, edit);
     nodes.push(section(row));
   }
@@ -417,7 +431,7 @@ function salarySection(salary: SalaryView): HTMLElement {
   more.dataset.key = 'thresholds';
   const summary = focusKey(el('summary'), 'thresholds');
   summary.innerHTML = CHEVRON_ICON; // static markup, no page or API text
-  summary.append(el('span', `Thresholds for your profile (${salary.rows.length})`));
+  summary.append(el('span', `Thresholds (${salary.rows.length})`));
   more.append(summary, table);
   return section(gap, salaryScale(salary.salaryEur, salary.marks), more);
 }
@@ -432,7 +446,7 @@ function categoryPicker(category: NonNullable<BadgeView['category']>, actions: B
     select.append(node);
   }
   select.addEventListener('change', () => actions.onCategory(select.value === '' ? null : select.value));
-  wrap.append(el('span', category.corrected ? 'Job category (your choice)' : 'Wrong job category? Pick the right one', 'muted'), select);
+  wrap.append(el('span', category.corrected ? 'Job category, your pick' : 'Job category', 'muted'), select);
   return wrap;
 }
 
@@ -458,7 +472,7 @@ function renderSalaryForm(view: BadgeView, actions: BadgeActions, announce: (tex
     const value = Number(input.value);
     if (Number.isFinite(value) && value > 0) actions.onSalary(value);
   });
-  const node = section(el('p', 'Annual gross salary in euros:'), form);
+  const node = section(el('p', 'Gross salary a year, in euros'), form);
   if (!suggestion) return node;
 
   // One short line: what the figure is, how to use it, and the source. The full basis is the tooltip.
@@ -500,24 +514,22 @@ function renderSalaryForm(view: BadgeView, actions: BadgeActions, announce: (tex
 
 function renderSave(state: SaveState, actions: BadgeActions): Node[] {
   const row = el('div', null, 'save');
-  const text = el('div');
   if (state.kind === 'saved') {
-    const mark = el('p', null, 'saved-mark');
-    const tick = el('span', '✓ ');
-    tick.setAttribute('aria-hidden', 'true');
-    mark.append(tick, 'Saved');
-    text.append(mark, el('p', 'You’ll get a notification if a rule change affects this result.', 'muted small'));
+    const mark = el('p', null, 'saved-mark with-icon');
+    mark.innerHTML = iconSvg('check'); // static markup from icons.ts
+    mark.append(el('span', 'Saved, alerts on'));
     const open = focusKey(el('button', 'Saved jobs', 'link'), 'save');
     open.type = 'button';
     open.addEventListener('click', () => actions.onOpenSaved());
-    row.append(text, open);
+    row.append(mark, open);
     return [row];
   }
-  text.append(
-    el('h3', 'Track this job'),
-    el('p', state.kind === 'error' ? state.message : 'Save it to hear when a rule change affects this result.', state.kind === 'error' ? 'small error' : 'small'),
-  );
-  const save = focusKey(el('button', state.kind === 'saving' ? 'Saving…' : state.kind === 'error' ? 'Try again' : 'Save job', 'primary'), 'save');
+  const text = el('p', null, `small with-icon${state.kind === 'error' ? ' error' : ''}`);
+  text.innerHTML = iconSvg('bell'); // static markup from icons.ts
+  text.append(el('span', state.kind === 'error' ? state.message : 'Get an alert if a rule change affects this job'));
+  const save = focusKey(el('button', null, 'primary with-icon'), 'save');
+  save.innerHTML = iconSvg('bookmark'); // static markup from icons.ts
+  save.append(state.kind === 'saving' ? 'Saving…' : state.kind === 'error' ? 'Try again' : 'Save');
   save.type = 'button';
   // aria-disabled rather than disabled: a disabled button drops keyboard focus while it saves.
   if (state.kind === 'saving') save.setAttribute('aria-disabled', 'true');

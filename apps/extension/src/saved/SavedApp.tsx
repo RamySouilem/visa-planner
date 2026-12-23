@@ -70,8 +70,8 @@ export function SavedApp() {
             Saved jobs
           </h1>
           <p className="muted">
-            Each job is rechecked when a rule or threshold changes, and you get a notification when its result changes.
-            {state.kind === 'ready' && ` Results use the rules in force on ${formatDate(state.data.evaluatedOn)}.`}
+            Rechecked when a rule changes; you get an alert if a result does.
+            {state.kind === 'ready' && ` Rules as of ${formatDate(state.data.evaluatedOn)}.`}
           </p>
         </div>
         <button type="button" className="link" onClick={() => void chrome.runtime.openOptionsPage()}>
@@ -93,7 +93,7 @@ export function SavedApp() {
             {state.message}
           </p>
           <p className="muted small">
-            Saved jobs live in the Visa Planner API. Check that it is running, or change its address in Settings.
+            Saved jobs live in the API. Is it running at the address in Settings?
           </p>
         </section>
       )}
@@ -104,7 +104,7 @@ export function SavedApp() {
           {state.data.jobs.length === 0 ? (
             <section className="card empty">
               <h2>No saved jobs yet</h2>
-              <p className="muted">Open a job ad on LinkedIn or StepStone, click the Visa Planner badge and choose Save job.</p>
+              <p className="muted">On a job ad, open the badge and press Save.</p>
             </section>
           ) : (
             <>
