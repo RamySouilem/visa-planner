@@ -4,7 +4,26 @@ Each release's section below becomes the notes of its GitHub Release. The
 [release workflow](../../.github/workflows/release-extension.yml) copies the section whose heading
 matches the tag's version.
 
-## Unreleased
+## 0.3.1
+
+This release adds Firefox and fixes the badge on LinkedIn's new job search. There are two zips:
+`visa-planner-extension-0.3.1.zip` for Chrome and `visa-planner-extension-firefox-0.3.1.zip` for
+Firefox 128 or later.
+
+- **Chrome:** unzip, open `chrome://extensions`, turn on developer mode and choose
+  **Load unpacked** with the unzipped folder.
+- **Firefox:** unzip, open `about:debugging#/runtime/this-firefox`, choose
+  **Load Temporary Add-on…** and pick `manifest.json` in the unzipped folder. Firefox removes a
+  temporary add-on when it closes; the README has the details.
+
+The extension talks to the API on `http://localhost:3000`; see the README for how to run it.
+Nothing changes in the API since 0.3.0.
+
+### Tested
+
+Tried on one live LinkedIn ad in Firefox, where the badge showed a result. Live StepStone ads and
+the Chrome build on live sites haven't been tried yet, so please open an issue with the ad's URL if
+the badge doesn't show or misreads an ad.
 
 ### New
 

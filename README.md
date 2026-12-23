@@ -6,7 +6,7 @@ work permit, what you would take home each month after tax, and what rent costs 
 Every rule and threshold links to the official source it comes from. Save a job and you get a
 notification when a rule change alters its result.
 
-**Status:** V1 done for Germany ([extension 0.3.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.3.0)). Runs locally.
+**Status:** V1 done for Germany ([extension 0.3.1](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.3.1)). Runs locally.
 
 ![Visa Planner demo: badge, detail panel and typed salary](docs/screenshots/extension-demo.gif)
 
