@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { salaryScale, scaleRange, segmentedBar, shortEuro } from './charts';
+import { groupMarks, salaryScale, scaleRange, segmentedBar, shortEuro } from './charts';
 
 describe('charts', () => {
   it('writes short euro amounts', () => {
@@ -12,16 +12,24 @@ describe('charts', () => {
     expect(range.at(47_500)).toBe(50);
   });
 
-  it('drops a tick label that would collide with the one before', () => {
+  it('draws thresholds that sit almost on top of each other as one tick with a range label', () => {
     // 45,630 and 45,934.20 sit about 2% apart on this scale.
     const scale = salaryScale(48_300, [
       { label: 'Practical experience route', amountEur: 45_630, met: true },
       { label: 'EU Blue Card, with agency approval', amountEur: 45_934.2, met: true },
       { label: 'EU Blue Card without agency approval', amountEur: 50_700, met: false },
     ]);
-    expect(scale.querySelectorAll('.scale-tick')).toHaveLength(3);
-    expect(Array.from(scale.querySelectorAll('.scale-label')).map((l) => l.textContent)).toEqual(['€45.6k', '€50.7k']);
-    expect(scale.getAttribute('aria-label')).toContain('EU Blue Card without agency approval €50.7k');
+    expect(scale.querySelectorAll('.scale-tick')).toHaveLength(2);
+    expect(Array.from(scale.querySelectorAll('.scale-label')).map((l) => l.textContent)).toEqual(['€45.6–45.9k', '€50.7k']);
+    expect(scale.querySelector<HTMLElement>('.scale-tick')!.title).toBe('Practical experience route: €45.6k\nEU Blue Card, with agency approval: €45.9k');
+    expect(scale.getAttribute('aria-label')).toContain('EU Blue Card without agency approval €50.7k, not met');
+  });
+
+  it('keeps a merged tick grey unless every threshold in it is met', () => {
+    const at = (v: number) => v / 1000;
+    expect(groupMarks([{ label: 'b', amountEur: 46_000, met: false }, { label: 'a', amountEur: 45_000, met: true }, { label: 'c', amountEur: 60_000, met: false }], at).map((g) => g.map((m) => m.label))).toEqual([['a', 'b'], ['c']]);
+    const scale = salaryScale(45_500, [{ label: 'a', amountEur: 45_000, met: true }, { label: 'b', amountEur: 45_200, met: false }]);
+    expect(scale.querySelector<HTMLElement>('.scale-tick')!.dataset.met).toBeUndefined();
   });
 
   it('sizes each part by its value and leaves out empty ones', () => {
