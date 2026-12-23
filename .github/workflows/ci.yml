@@ -36,6 +36,12 @@ jobs:
           name: extension-dist
           path: apps/extension/dist
           retention-days: 7
+      - name: Upload Firefox extension build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-dist-firefox
+          path: apps/extension/dist-firefox
+          retention-days: 7
 
   api-e2e:
     name: API e2e (PostgreSQL)

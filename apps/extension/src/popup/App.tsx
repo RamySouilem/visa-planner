@@ -52,7 +52,7 @@ export function App() {
     }
     // localhost:3000 is granted at install; any other API address needs the user's consent.
     if (origin !== 'http://localhost:3000/*' && !(await chrome.permissions.request({ origins: [origin] }))) {
-      setStatus({ kind: 'error', text: 'Not saved: Chrome needs access to that address' });
+      setStatus({ kind: 'error', text: 'Not saved: the browser needs access to that address' });
       return;
     }
     await saveProfile(profile);
