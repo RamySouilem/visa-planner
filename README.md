@@ -189,8 +189,9 @@ Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget ala
 
 ## Screenshots
 
-The panel leads with the most favourable route and its reasons, then net pay, rent, the other
-routes and the official sources:
+The panel leads with the most favourable route, then net pay, rent, every route checked (with its
+reasons and legal basis folded inside) and the official sources. These screenshots predate the
+salary charts shown further down:
 
 ![Visa Planner badge and panel on a sample job ad](docs/screenshots/extension-badge.png)
 
@@ -203,8 +204,9 @@ The panel in System (dark here), Light, Dark, Dim and High contrast:
 
 ![The panel in each theme](docs/screenshots/panel-themes.png)
 
-How far the salary is from each visa threshold that applies to you, and where the monthly gross
-pay goes (tax, social insurance, rent and what's left), in Light, Dark, Dim and High contrast:
+The current panel, in Light, Dark, Dim and High contrast: how far the salary is from the next visa
+threshold, where it sits against each one, and where the monthly gross pay goes (tax, social
+insurance, rent and what's left):
 
 ![Salary against the thresholds and the pay breakdown in each theme](docs/screenshots/panel-charts.png)
 

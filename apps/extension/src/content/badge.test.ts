@@ -89,7 +89,7 @@ describe('toBadgeView', () => {
   it('says how far the salary is from the next threshold and lists each one', () => {
     const view = toBadgeView(short);
     expect(view.salary).toMatchObject({
-      summary: '€2,400 a year short of the standard Blue Card threshold (€50,700)',
+      summary: '€2,400 short of the Blue Card',
       tone: 'amber',
       salaryEur: 48_300,
     });
@@ -102,7 +102,7 @@ describe('toBadgeView', () => {
   it('says so when every threshold is met', () => {
     const salary = { ...short.eligibility!.salary!, next: null, milestones: [milestone('DE_BLUE_CARD_STANDARD', 'EU Blue Card', 5_070_000, 6_000_000)] };
     const view = toBadgeView({ ...short, eligibility: { ...short.eligibility!, salary } });
-    expect(view.salary).toMatchObject({ summary: 'Above every salary threshold that applies to you', tone: 'green' });
+    expect(view.salary).toMatchObject({ summary: 'Above every salary threshold for you', tone: 'green' });
   });
 
   it('leaves the salary chart out when the API sends no thresholds', () => {
@@ -194,14 +194,17 @@ describe('mountBadge', () => {
     badge.remove();
   });
 
-  it('folds the other routes and opens Settings from the profile line', () => {
+  it('keeps the header short and folds every route, with its law in plain text', () => {
     let opened = false;
     const badge = mountBadge({ ...noop, onOpenSettings: () => (opened = true) });
     badge.update(toBadgeView(result));
     const root = badge.host.shadowRoot!;
-    const details = root.querySelector('details') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(details.querySelector('summary')!.textContent).toBe('Skilled workerNot eligible');
+    expect(root.querySelector('header')!.textContent).toBe('EU Blue CardLikely');
+    const routes = Array.from(root.querySelectorAll<HTMLDetailsElement>('.routes details'));
+    expect(routes.every((d) => !d.open)).toBe(true);
+    expect(routes.map((d) => d.querySelector('summary')!.textContent)).toEqual(['EU Blue CardLikely', 'Skilled workerNot eligible']);
+    expect(routes[0]!.querySelector('.basis')!.textContent).toBe('Legal basis: Section 18g(1) AufenthG');
+    expect(root.querySelector('.panel')!.textContent).not.toContain('§');
     (Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Edit') as HTMLButtonElement).click();
     expect(opened).toBe(true);
     badge.remove();
@@ -237,7 +240,7 @@ describe('mountBadge', () => {
     const badge = mountBadge(noop);
     badge.update(toBadgeView(short));
     const root = badge.host.shadowRoot!;
-    expect(root.querySelector('.gap')!.textContent).toBe('€2,400 a year short of the standard Blue Card threshold (€50,700)');
+    expect(root.querySelector('.gap')!.textContent).toBe('€2,400 short of the Blue Card');
     expect(root.querySelectorAll('.scale-tick')).toHaveLength(2);
     expect(root.querySelectorAll('.scale-tick[data-met]')).toHaveLength(1);
     expect(root.querySelector('.scale-value')!.textContent).toBe('€48.3k');

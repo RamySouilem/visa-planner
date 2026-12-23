@@ -1,5 +1,6 @@
 import type { BarPart, ScaleMark } from '../shared/charts';
 import { ISCO_OPTIONS } from '../shared/isco';
+import { plainCitation, plainReason } from '../shared/law';
 import type { CheckResponse, CheckResult, Profile, RouteStatus } from '../shared/types';
 
 export type BadgeTone = 'green' | 'amber' | 'red' | 'grey';
@@ -103,9 +104,9 @@ export const LOADING_VIEW: BadgeView = { ...EMPTY, label: 'Checking this job…'
 
 // How the gap sentence names each threshold.
 const THRESHOLD_NAMES: Record<string, string> = {
-  DE_BLUE_CARD_STANDARD: 'the standard Blue Card threshold',
-  DE_BLUE_CARD_REDUCED: 'the reduced Blue Card threshold',
-  DE_BESCHV_6_EXPERIENCE: 'the practical-experience threshold',
+  DE_BLUE_CARD_STANDARD: 'the Blue Card',
+  DE_BLUE_CARD_REDUCED: 'the reduced Blue Card',
+  DE_BESCHV_6_EXPERIENCE: 'the practical experience route',
   DE_AGE_45_MINIMUM: 'the age-45 minimum',
 };
 
@@ -117,8 +118,8 @@ function salaryView(result: CheckResult): SalaryView | null {
   const next = position.next;
   const metCount = position.milestones.filter((m) => m.met).length;
   const summary = next
-    ? `${eurosFromCents(next.gapCents)} a year short of ${THRESHOLD_NAMES[next.code] ?? next.label} (${eurosFromCents(next.amountCents)})`
-    : 'Above every salary threshold that applies to you';
+    ? `${eurosFromCents(next.gapCents)} short of ${THRESHOLD_NAMES[next.code] ?? next.label}`
+    : 'Above every salary threshold for you';
   return {
     summary,
     // Green when everything is met, amber when at least one is, red when none is.
@@ -183,16 +184,16 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   const sorted = [...(result.eligibility?.routes ?? [])].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   const best = sorted[0]?.status;
   const routes = sorted.map((r): RouteView => {
-    for (const t of r.thresholds) sources.set(t.sourceUrl, t.legalBasis);
+    for (const t of r.thresholds) sources.set(t.sourceUrl, plainCitation(t.legalBasis));
     return {
       name: ROUTE_NAMES[r.route] ?? r.route,
       status: STATUS_LABELS[r.status],
       tone: TONES[r.status],
-      legalBasis: r.legalBasis,
-      reasons: r.reasons.map((reason) => reason.message),
+      legalBasis: plainCitation(r.legalBasis),
+      reasons: r.reasons.map((reason) => plainReason(reason.message)),
     };
   });
-  for (const s of result.netPay?.sources ?? []) sources.set(s.sourceUrl, s.legalBasis);
+  for (const s of result.netPay?.sources ?? []) sources.set(s.sourceUrl, plainCitation(s.legalBasis));
   if (result.rent) sources.set(result.rent.source.url, result.rent.source.title);
 
   const figures: BadgeView['figures'] = [];

@@ -103,6 +103,10 @@ const STYLE = `
 
   .gap { display: flex; gap: 8px; align-items: baseline; font-weight: 600; }
   .gap .dot { translate: 0 -1px; }
+  .more { margin: 0 -8px; }
+  .more summary { font-size: 12px; color: var(--muted); padding: 4px 8px; }
+  .more .thresholds { margin: 0 8px; width: calc(100% - 16px); }
+  .basis { margin-top: 4px; }
   .thresholds { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
   .thresholds td { padding: 3px 0; vertical-align: baseline; }
   .thresholds td + td { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -221,14 +225,9 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
   const title = el('div', null, 'title');
   const heading = el('div', null, 'heading');
   heading.append(el('h2', view.headline));
-  if (view.best) {
-    const chip = el('span', view.best.status, 'chip');
-    heading.append(chip);
-    title.append(heading, el('div', view.best.legalBasis, 'muted small'));
-    if (view.best.reasons.length > 0) title.append(textList(view.best.reasons, 'reasons'));
-  } else {
-    title.append(heading);
-  }
+  // The header stays short: the route and its status. Reasons and the law are in "Routes checked".
+  if (view.best) heading.append(el('span', view.best.status, 'chip'));
+  title.append(heading);
   const close = el('button', null, 'close');
   close.type = 'button';
   close.setAttribute('aria-label', 'Close');
@@ -280,9 +279,10 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
     nodes.push(section(...children));
   }
 
-  if (view.routes.length > 0) {
+  const routes = view.best ? [view.best, ...view.routes] : view.routes;
+  if (routes.length > 0) {
     const list = el('ul', null, 'routes');
-    for (const route of view.routes) {
+    for (const route of routes) {
       const details = el('details');
       const summary = el('summary');
       const chip = el('span', route.status, 'chip');
@@ -290,14 +290,14 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
       summary.innerHTML = CHEVRON_ICON; // static markup, no page or API text
       summary.append(el('span', route.name, 'route-name'), chip);
       const body = el('div', null, 'route-body');
-      body.append(el('div', route.legalBasis, 'muted small'));
       if (route.reasons.length > 0) body.append(textList(route.reasons, 'reasons'));
+      body.append(el('div', `Legal basis: ${route.legalBasis}`, 'muted small basis'));
       details.append(summary, body);
       const item = el('li');
       item.append(details);
       list.append(item);
     }
-    nodes.push(section(el('h3', view.best ? 'Other routes' : 'Routes checked'), list));
+    nodes.push(section(el('h3', 'Routes checked'), list));
   }
 
   if (view.saveable) nodes.push(saveSection);
@@ -339,13 +339,19 @@ function salarySection(salary: SalaryView): HTMLElement {
   const gap = el('p', null, 'gap');
   gap.dataset.tone = salary.tone;
   gap.append(el('span', null, 'dot'), el('span', salary.summary));
+  // The scale shows each amount once; the names and gaps fold away under it.
   const table = el('table', null, 'thresholds');
   for (const row of salary.rows) {
     const tr = el('tr');
     tr.append(el('td', row.label), el('td', row.amount), el('td', row.status, row.met ? 'met' : 'short'));
     table.append(tr);
   }
-  return section(el('h3', 'Salary against the visa thresholds'), gap, salaryScale(salary.salaryEur, salary.marks), table);
+  const more = el('details', null, 'more');
+  const summary = el('summary');
+  summary.innerHTML = CHEVRON_ICON; // static markup, no page or API text
+  summary.append(el('span', `Thresholds for your profile (${salary.rows.length})`));
+  more.append(summary, table);
+  return section(gap, salaryScale(salary.salaryEur, salary.marks), more);
 }
 
 function categoryPicker(category: NonNullable<BadgeView['category']>, actions: BadgeActions): HTMLElement {
