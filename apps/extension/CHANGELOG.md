@@ -4,26 +4,18 @@ Each release's section below becomes the notes of its GitHub Release. The
 [release workflow](../../.github/workflows/release-extension.yml) copies the section whose heading
 matches the tag's version.
 
-## 0.3.1
+## Unreleased
 
-This release adds Firefox and fixes the badge on LinkedIn's new job search. There are two zips:
-`visa-planner-extension-0.3.1.zip` for Chrome and `visa-planner-extension-firefox-0.3.1.zip` for
-Firefox 128 or later.
+On `main`, not in a release yet.
 
-- **Chrome:** unzip, open `chrome://extensions`, turn on developer mode and choose
-  **Load unpacked** with the unzipped folder.
-- **Firefox:** unzip, open `about:debugging#/runtime/this-firefox`, choose
-  **Load Temporary Add-on…** and pick `manifest.json` in the unzipped folder. Firefox removes a
-  temporary add-on when it closes; the README has the details.
+### New
 
-The extension talks to the API on `http://localhost:3000`; see the README for how to run it.
-Nothing changes in the API since 0.3.0.
-
-### Tested
-
-Tried on one live LinkedIn ad in Firefox, where the badge showed a result. Live StepStone ads and
-the Chrome build on live sites haven't been tried yet, so please open an issue with the ad's URL if
-the badge doesn't show or misreads an ad.
+- Typical pay: when an ad lists no salary, the field offers the median pay for that job in that
+  region (Federal Employment Agency statistics). Tab fills it in.
+- Edit the salary of any ad, and go back to the ad's figure. A salary written only in the
+  description is read from there.
+- Rent is the asking rent for new lettings (GREIX, Kiel Institute), not the 2022 census, and the
+  panel says which one it shows.
 
 ### Accessibility
 
@@ -48,6 +40,27 @@ the badge doesn't show or misreads an ad.
 - The font ships inside the extension (OFL 1.1), so no request goes to a font service.
 - Shorter wording everywhere, with icons where one is clear on its own: Save, Saved, alerts, sources
   that open a new tab, and editing your profile. Icon-only controls keep a screen reader name.
+
+## 0.3.1
+
+This release adds Firefox and fixes the badge on LinkedIn's new job search. There are two zips:
+`visa-planner-extension-0.3.1.zip` for Chrome and `visa-planner-extension-firefox-0.3.1.zip` for
+Firefox 128 or later.
+
+- **Chrome:** unzip, open `chrome://extensions`, turn on developer mode and choose
+  **Load unpacked** with the unzipped folder.
+- **Firefox:** unzip, open `about:debugging#/runtime/this-firefox`, choose
+  **Load Temporary Add-on…** and pick `manifest.json` in the unzipped folder. Firefox removes a
+  temporary add-on when it closes; the README has the details.
+
+The extension talks to the API on `http://localhost:3000`; see the README for how to run it.
+Nothing changes in the API since 0.3.0.
+
+### Tested
+
+Tried on one live LinkedIn ad in Firefox, where the badge showed a result. Live StepStone ads and
+the Chrome build on live sites haven't been tried yet, so please open an issue with the ad's URL if
+the badge doesn't show or misreads an ad.
 
 ### New
 
