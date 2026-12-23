@@ -5,5 +5,6 @@ import { NetPayService } from './net-pay.service.js';
 @Module({
   controllers: [NetPayController],
   providers: [NetPayService],
+  exports: [NetPayService],
 })
 export class NetPayModule {}
