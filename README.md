@@ -3,7 +3,8 @@
 A visa and relocation planner for non-EU developers moving to Europe. Open a job ad on LinkedIn or
 StepStone and a browser badge tells you whether the job qualifies for an EU Blue Card or a German
 work permit, what you would take home each month after tax, and what rent costs in that city.
-Every rule and threshold links to the official source it comes from.
+Every rule and threshold links to the official source it comes from. Save a job and you get a
+notification when a rule change alters its result.
 
 **Status:** V1 done for Germany ([extension 0.2.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.2.0)). Runs locally.
 
@@ -22,12 +23,19 @@ flowchart LR
 
     subgraph local["Your machine (docker compose)"]
         api["NestJS API<br/>localhost:3000"]
-        db[("PostgreSQL<br/>thresholds with sources<br/>and valid-from dates")]
+        db[("PostgreSQL<br/>thresholds with sources<br/>and valid-from dates,<br/>saved jobs and alerts")]
+        redis[("Redis<br/>BullMQ queue")]
+        qworker["Queue worker (NestJS)<br/>hourly rules check,<br/>recheck saved jobs"]
         worker["Python watcher<br/>daily: fetch, snapshot, diff"]
     end
 
     ext -- HTTP JSON --> api
+    ext -. "polls alerts every 30 min" .-> api
     api --> db
+    api -- "profile changed: add rechecks" --> redis
+    redis --> qworker
+    qworker -- "rules changed: add rechecks" --> redis
+    qworker --> db
     worker -- fetch --> src
     worker --> db
 ```
@@ -38,6 +46,13 @@ flowchart LR
 - **It runs locally and costs nothing.** The database, the API and the watcher all run in docker
   compose; for development the API also runs with Node and hot reload. There is no cloud deployment in V1; a free-tier AWS deployment is planned for
   later, and `infra/` already holds its Terraform skeleton, checked in CI.
+- **Saved jobs are rechecked through a queue.** A separate worker process
+  (`src/worker.ts`, same code base as the API) runs an hourly rules check on BullMQ's job
+  scheduler. It fingerprints every sourced value in force today; a new row, or a stored row coming
+  into force (such as the 2027 thresholds on 1 January), changes the fingerprint, and each saved
+  job checked under another fingerprint gets one recheck job. A recheck that changes the result
+  raises an alert. Job ids carry the fingerprint, so nothing is queued twice and a worker that was
+  stopped catches up when it starts.
 - **The watcher never changes a number by itself.** `docker compose --profile watcher up -d` starts
   it; once a day it checks every official page and logs an alert when one changed. A person reviews
   the change and adds the new row. See [workers/README.md](workers/README.md).
@@ -47,7 +62,7 @@ flowchart LR
 | Path | What | Stack |
 | --- | --- | --- |
 | `apps/extension` | Browser extension: badge on job pages, popup | React, TypeScript, Vite, Manifest V3 |
-| `apps/api` | REST API: eligibility, net pay, sources | NestJS, Prisma, PostgreSQL, Vitest |
+| `apps/api` | REST API: eligibility, net pay, sources, saved jobs; queue worker | NestJS, Prisma, PostgreSQL, BullMQ on Redis, Vitest |
 | `workers` | Source watcher and future parsers | Python 3.13, uv, ruff, pytest |
 | `infra` | Terraform skeleton for a later AWS deployment (no resources) | Terraform |
 | `docs` | Data sources and design notes | Markdown |
@@ -59,13 +74,14 @@ Docker, and Terraform 1.9 or later for `infra`.
 
 ```bash
 cp .env.example .env
-docker compose up -d          # PostgreSQL and Redis (Redis is not used yet)
+docker compose up -d          # PostgreSQL and Redis
 pnpm install                  # also generates the Prisma client
 pnpm --filter @visa-planner/api db:deploy   # apply migrations
 pnpm --filter @visa-planner/api db:seed     # load the sourced 2026 thresholds
 pnpm test                     # unit tests (API and extension)
 pnpm --filter @visa-planner/api test:e2e    # API tests against the local database
 pnpm --filter @visa-planner/api start:dev
+pnpm --filter @visa-planner/api start:worker:dev   # in a second terminal: rechecks saved jobs
 
 cd workers && uv sync && uv run pytest
 docker compose --profile watcher up -d --build   # the source watcher, daily
@@ -74,7 +90,7 @@ docker compose --profile watcher up -d --build   # the source watcher, daily
 To run the API in a container instead of `start:dev`, with migrations and the seed applied first:
 
 ```bash
-docker compose --profile api up -d --build   # API on localhost:3000, healthcheck on /health/ready
+docker compose --profile api up -d --build   # API on localhost:3000 and the queue worker
 ```
 
 Load the extension: download the zip from
@@ -104,6 +120,14 @@ tag `extension-v<version>`; the
    ad has no salary, you can type one. Settings has a theme picker (System, Light, Dark, Dim and
    High contrast); System, the default, follows the operating system's light or dark mode.
 
+5. **Saved jobs.** In the panel, Save job stores the ad with its salary, occupation and your
+   background. The Saved jobs page (linked from the popup) shows every saved job against the
+   Blue Card thresholds in force and the next published ones, what changed and each job's check
+   history. Every 30 minutes the service worker asks the API for unread alerts, shows the count on
+   the toolbar icon and a notification for each new one. Changing your background in Settings
+   rechecks your saved jobs with it. The extension identifies your browser to the API with a
+   random key kept in `chrome.storage.local`; there is no account.
+
 On first install the extension opens Settings (the same form as the popup) so checks use your own
 background, and the panel shows which profile each result is for, with a link back to Settings.
 Saving rechecks the job ad that is open. Settings also shows whether the API answers. The API
@@ -120,6 +144,8 @@ you save it.
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 | `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used. For 2027 wages, a labelled estimate on the 2026 tax rules until the 2027 changes are final |
 | `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
+| `POST`, `GET`, `DELETE /v1/saved-jobs`, `PUT /v1/saved-jobs/profile` | Saved jobs for one browser (`X-Client-Key` header), each with its latest result, check history and official sources under review |
+| `GET /v1/alerts`, `POST /v1/alerts/read` | Alerts raised when a rule change altered a saved job's result |
 | `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used, plus how far the salary is from the next threshold that applies |
 
 Every response carries security headers ([helmet](https://helmetjs.github.io/)). `/v1` routes are rate
@@ -157,8 +183,9 @@ valid-from date. See [docs/data-sources.md](docs/data-sources.md).
 - [x] M5 Python watcher with change alerts
 - [x] M6 Run everything locally: the watcher on a daily schedule in docker compose
 - [x] M7 Screenshots, demo and extension zip on GitHub Releases
+- [x] M8 Saved jobs with change alerts, rechecked through BullMQ on Redis
 
-Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget alarm), more countries, a visa-sponsor signal, document checklists and timelines, alerts for tracked jobs.
+Later: a free-tier AWS deployment (Terraform, GitHub OIDC, a 0.01 USD budget alarm), more countries, a visa-sponsor signal, document checklists and timelines.
 
 ## Screenshots
 
@@ -180,6 +207,18 @@ How far the salary is from each visa threshold that applies to you, and where th
 pay goes (tax, social insurance, rent and what's left), in Light, Dark, Dim and High contrast:
 
 ![Salary against the thresholds and the pay breakdown in each theme](docs/screenshots/panel-charts.png)
+
+Saved jobs, with two of them rechecked on the 2027 rules (the worker was run for 1 January 2027
+to show the alerts). Each dot is a job's salary; solid lines are the Blue Card thresholds in force,
+dashed lines the 2027 ones:
+
+![Saved jobs page with alerts and the salary chart](docs/screenshots/saved-jobs.png)
+
+A saved job's routes and check history, and the panel after saving a job:
+
+![A saved job's history](docs/screenshots/saved-job-history.png)
+
+![The panel with the saved state](docs/screenshots/panel-save.png)
 
 ## Disclaimer
 

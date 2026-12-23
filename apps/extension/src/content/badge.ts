@@ -116,6 +116,10 @@ const STYLE = `
     background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
   }
   select:focus-visible { outline-offset: 0; border-color: var(--ring); }
+  .save { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .save .primary:disabled { opacity: .6; cursor: default; filter: none; }
+  .saved-mark { color: var(--green); font-weight: 600; }
+  .save .link, .save .primary { flex: none; white-space: nowrap; }
 `;
 
 const CHEVRON_ICON = `<svg class="chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -128,9 +132,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string | null,
   return node;
 }
 
+/** Whether the ad on screen is in the user's saved jobs. */
+export type SaveState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved' }
+  | { kind: 'error'; message: string };
+
 export interface BadgeHandle {
   host: HTMLElement;
   update(view: BadgeView): void;
+  setSave(state: SaveState): void;
   setTheme(theme: Theme): void;
   remove(): void;
 }
@@ -144,6 +156,8 @@ export interface BadgeActions {
   /** The user corrected the job category: an ISCO-08 code, or null for "none of these". */
   onCategory(isco08Code: string | null): void;
   onOpenSettings(): void;
+  onSave(): void;
+  onOpenSaved(): void;
 }
 
 export function mountBadge(actions: BadgeActions, doc: Document = document): BadgeHandle {
@@ -175,6 +189,15 @@ export function mountBadge(actions: BadgeActions, doc: Document = document): Bad
     }
   });
 
+  // The save section outlives panel re-renders, so its state survives a recheck.
+  const saveSection = el('section');
+  let saveState: SaveState = { kind: 'idle' };
+  const setSave = (state: SaveState) => {
+    saveState = state;
+    saveSection.replaceChildren(...renderSave(saveState, actions));
+  };
+  setSave(saveState);
+
   const update = (view: BadgeView) => {
     wrap.dataset.tone = view.tone;
     const dot = el('span', null, 'dot');
@@ -183,17 +206,17 @@ export function mountBadge(actions: BadgeActions, doc: Document = document): Bad
     panel.replaceChildren(...renderPanel(view, actions, () => {
       toggle(false);
       button.focus();
-    }));
+    }, saveSection));
   };
 
   wrap.append(panel, button);
   root.append(style, wrap);
   doc.body.append(host);
   update(LOADING_VIEW);
-  return { host, update, setTheme: (theme) => (wrap.dataset.theme = theme), remove: () => host.remove() };
+  return { host, update, setSave, setTheme: (theme) => (wrap.dataset.theme = theme), remove: () => host.remove() };
 }
 
-function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void): Node[] {
+function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void, saveSection: HTMLElement): Node[] {
   const header = el('header');
   const title = el('div', null, 'title');
   const heading = el('div', null, 'heading');
@@ -277,6 +300,8 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
     nodes.push(section(el('h3', view.best ? 'Other routes' : 'Routes checked'), list));
   }
 
+  if (view.saveable) nodes.push(saveSection);
+
   if (view.notes.length > 0 || view.category) {
     const children: Node[] = [el('h3', 'How this ad was read'), textList(view.notes, 'list small')];
     if (view.category) children.push(categoryPicker(view.category, actions));
@@ -335,6 +360,29 @@ function categoryPicker(category: NonNullable<BadgeView['category']>, actions: B
   select.addEventListener('change', () => actions.onCategory(select.value === '' ? null : select.value));
   wrap.append(el('span', category.corrected ? 'Job category (your choice)' : 'Wrong job category? Pick the right one', 'muted'), select);
   return wrap;
+}
+
+function renderSave(state: SaveState, actions: BadgeActions): Node[] {
+  const row = el('div', null, 'save');
+  const text = el('div');
+  if (state.kind === 'saved') {
+    text.append(el('p', '✓ Saved', 'saved-mark'), el('p', 'You’ll get a notification if a rule change affects this result.', 'muted small'));
+    const open = el('button', 'Saved jobs', 'link');
+    open.type = 'button';
+    open.addEventListener('click', () => actions.onOpenSaved());
+    row.append(text, open);
+    return [row];
+  }
+  text.append(
+    el('h3', 'Track this job'),
+    el('p', state.kind === 'error' ? state.message : 'Save it to hear when a rule change affects this result.', state.kind === 'error' ? 'small error' : 'small'),
+  );
+  const save = el('button', state.kind === 'saving' ? 'Saving…' : state.kind === 'error' ? 'Try again' : 'Save job', 'primary');
+  save.type = 'button';
+  save.disabled = state.kind === 'saving';
+  save.addEventListener('click', () => actions.onSave());
+  row.append(text, save);
+  return [row];
 }
 
 function settingsButton(text: string, actions: BadgeActions): HTMLButtonElement {

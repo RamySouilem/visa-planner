@@ -18,6 +18,9 @@ content changes. A human reviews every alert before any threshold in the databas
 5. On a change, stores the new snapshot and a `source_changes` row (status `OPEN`) with a short
    diff that lists new numbers, then prints the alert (or opens a GitHub issue labelled
    `source-change` with `--github-issues`).
+6. While the change is `OPEN`, saved jobs whose result uses a threshold from that source show it
+   as "being reviewed" on the extension's Saved jobs page. Once a person adds the new row, the API's
+   queue worker rechecks those jobs within the hour and alerts on any changed result.
 
 ## Running it
 

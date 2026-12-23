@@ -56,7 +56,7 @@ export function App() {
       return;
     }
     await saveProfile(profile);
-    setStatus({ kind: 'ok', text: 'Saved. Open job ads update by themselves.' });
+    setStatus({ kind: 'ok', text: 'Saved. Open job ads and your saved jobs update by themselves.' });
     setApi('checking');
     setApi(await ping(profile.apiBaseUrl));
   };
@@ -65,6 +65,12 @@ export function App() {
     <main>
       <h1>Visa Planner</h1>
       <p>Fill in your background once. Then open a job ad on LinkedIn or StepStone to see your visa routes, net pay and rent.</p>
+      <p>
+        <a className="saved-link" href="saved.html" target="_blank" rel="noopener">
+          Saved jobs
+        </a>{' '}
+        rechecked when the rules change.
+      </p>
       <form onSubmit={onSubmit}>
         <fieldset>
           <legend>Your background</legend>

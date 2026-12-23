@@ -34,6 +34,8 @@ export interface BadgeView {
   breakdown: { label: string; total: string; parts: BarPart[]; note: string | null } | null;
   /** The job category used, which the user can correct. */
   category: { selected: string; corrected: boolean; options: { value: string; label: string }[] } | null;
+  /** The result can be saved: the ad has a salary and the routes were checked. */
+  saveable: boolean;
   /** What the check assumed about the user, e.g. "University degree, 3 years of work, age 30". */
   profile: string | null;
   disclaimer: string | null;
@@ -92,6 +94,7 @@ const EMPTY: BadgeView = {
   salary: null,
   breakdown: null,
   category: null,
+  saveable: false,
   profile: null,
   disclaimer: null,
 };
@@ -233,6 +236,7 @@ export function toBadgeView(result: CheckResponse): BadgeView {
     sources: Array.from(sources, ([url, label]) => ({ url, label })),
     profile: describeProfile(result.profile),
     disclaimer: result.eligibility?.disclaimer ?? null,
+    saveable: result.salaryUsedEur !== null && result.eligibility !== null,
   };
 
   if (result.salaryUsedEur === null) {
