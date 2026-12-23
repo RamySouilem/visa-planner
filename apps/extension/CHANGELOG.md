@@ -4,43 +4,42 @@ Each release's section below becomes the notes of its GitHub Release. The
 [release workflow](../../.github/workflows/release-extension.yml) copies the section whose heading
 matches the tag's version.
 
-## Unreleased
+## 0.4.0
 
-On `main`, not in a release yet.
+Chrome: `visa-planner-extension-0.4.0.zip`. Firefox 128 or later:
+`visa-planner-extension-firefox-0.4.0.zip`. The README has the install steps for both.
+
+Upgrading from 0.3.x: the API has new salary and rent data, so pull `main` and rebuild the
+backend with `docker compose --profile api up -d --build`, which applies the migrations and seed.
 
 ### New
 
 - Typical pay: when an ad lists no salary, the field offers the median pay for that job in that
   region (Federal Employment Agency statistics). Tab fills it in.
-- Edit the salary of any ad, and go back to the ad's figure. A salary written only in the
+- Edit the salary of any ad, or go back to the ad's figure. A salary written only in the
   description is read from there.
-- Rent is the asking rent for new lettings (GREIX, Kiel Institute), not the 2022 census, and the
-  panel says which one it shows. The panel's list is now called Sources, as not every source is
-  an official body.
+- The salary and job category you enter on an ad are remembered when you come back to it. They
+  stay in the browser.
+- Better job category guesses, including .NET, C#, Node.js and many German titles.
+- Rent is the asking rent for new lettings (GREIX, Kiel Institute), not the 2022 census. The
+  panel's list of where figures come from is now called Sources, because not every source is an
+  official body.
+- A new look, Threshold: icons, palette and the Atkinson Hyperlegible Next typeface, which ships
+  inside the extension. Shorter wording throughout.
 
 ### Accessibility
 
-- Keyboard: Tab now goes from the badge straight into the open panel. Focus stays on the control
-  you used when the panel refreshes (a category change, a recheck, Save), and open sections stay
-  open. On Saved jobs, focus returns to the page title after removing a job or marking changes read.
-- Screen readers hear each result once when it arrives, and "Job saved" after saving. The salary
-  chart's thresholds are listed as text, and buttons repeated per job name the job.
-- Contrast: every theme's text, chips, links, input edges and focus ring meet WCAG 2.2 AA (AAA for
-  text in High contrast). Tests check the theme colours, so a new palette must pass too.
-- Thresholds a few hundred euros apart share one tick with a range label ("€45.5–45.6k") instead
-  of two overlapping ticks.
-- On LinkedIn the badge sits above the messaging bar instead of covering it.
+- Keyboard: Tab goes from the badge into the panel, and focus and open sections are kept when the
+  panel refreshes.
+- Screen readers hear each result once, "Job saved" after saving, and the chart's thresholds as
+  text.
+- Every theme meets WCAG 2.2 AA contrast (AAA for text in High contrast), checked by tests.
+- On LinkedIn the badge no longer covers the messaging bar.
 
-### Brand
+### Tested
 
-- A brand identity, Threshold: a mark of a pay bar running through an upright threshold line, ink
-  and one violet, and the Atkinson Hyperlegible Next typeface. See [docs/brand.md](../../docs/brand.md).
-- Toolbar and store icons. The extension had none before.
-- The panel header, the badge, Settings and Saved jobs carry the mark and the name. All five themes
-  use the new palette and still pass the contrast tests; the mark's violet is checked too.
-- The font ships inside the extension (OFL 1.1), so no request goes to a font service.
-- Shorter wording everywhere, with icons where one is clear on its own: Save, Saved, alerts, sources
-  that open a new tab, and editing your profile. Icon-only controls keep a screen reader name.
+The 0.3.1 build was tried on one live LinkedIn ad in Firefox. This release hasn't been tried on
+live LinkedIn or StepStone ads yet.
 
 ## 0.3.1
 
