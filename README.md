@@ -179,7 +179,7 @@ you save it.
 | `GET /v1/sources` | Official sources the app cites |
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 | `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used. For 2027 wages, a labelled estimate on the 2026 tax rules until the 2027 changes are final |
-| `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
+| `GET /v1/rent?location=München, Bayern` | Asking rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
 | `GET /v1/pay/typical?location=München&isco08=2512` | Typical annual gross pay for a job ad (median of full-time employees, by occupation group and region), what it covers and the source. The extension offers it when an ad lists no salary |
 | `POST`, `GET`, `DELETE /v1/saved-jobs`, `PUT /v1/saved-jobs/profile` | Saved jobs for one browser (`X-Client-Key` header), each with its latest result, check history and official sources under review |
 | `GET /v1/alerts`, `POST /v1/alerts/read` | Alerts raised when a rule change altered a saved job's result |

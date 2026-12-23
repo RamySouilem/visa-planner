@@ -46,10 +46,50 @@ rates and ceilings come from the database.
 
 ### Rent
 
-Average net cold rent per square metre of existing tenancies on census day, 15 May 2022, from the
+The API uses an **asking rent** (flats advertised for new lettings) when one exists, because that is
+what someone moving to the city pays, and the newest one first. The census of existing tenancies
+stays as history and as the last fallback, labelled as such in the API and the panel. All figures
+are net cold rent per m²: heating and service charges come on top. Checked on 2026-12-23.
+
+**Asking rents**
+
+| Region | EUR per m² | Period | Source |
+| --- | --- | --- | --- |
+| Munich | 23.70 | 2026 Q3 | GREIX |
+| Frankfurt am Main | 17.90 | 2026 Q3 | GREIX |
+| Hamburg | 16.50 | 2026 Q3 | GREIX |
+| Stuttgart | 16.40 | 2026 Q3 | GREIX |
+| Berlin | 15.80 | 2026 Q3 | GREIX |
+| Potsdam | 15.00 | 2026 Q3 | GREIX |
+| Heidelberg | 15.03 | 2024 | BBSR via [Bundestag Drucksache 21/2478](https://dserver.bundestag.de/btd/21/024/2102478.pdf) (40–100 m², new and existing buildings) |
+| Germany (fallback) | 11.11 | 2025 | [BBSR, Wohnungsmieten](https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/wohnen-immobilien/mieten-preise/mieten/wohnungsmieten.html) |
+| Hagen | 7.00 | 2024 | [NRW.BANK Wohnungsmarktprofil Hagen 2025](https://www.nrwbank.de/.galleries/downloads/Research/wob/WMP/kreisfreie-staedte/NRW.BANK-Wohnungsmarktprofil-Hagen-2025.pdf) (median, re-lets) |
+| Chemnitz | 6.30 | 2026 Q3 | GREIX |
+
+GREIX is the rent index of the [Kiel Institute for the World Economy](https://www.kielinstitut.de/de/institut/forschungszentren/makrooekonomie/makrofinanzen/mietpreisindex/),
+a publicly funded research institute, not a government body. Figures are the city levels in the
+[2026 Q3 results](https://www.kielinstitut.de/fileadmin/Dateiverwaltung/IfW-Publications/fis-import/0ed55a67-12ea-4348-ae8a-3446d5024451-mietpreisindex_2026q3_de.pdf)
+of 15 October 2026: quality-adjusted (hedonic) averages of advertised flats. The institute asks
+every reuse to name the source: *Kiel Institut für Weltwirtschaft auf Basis der VALUE
+Marktdatenbank*. It states no other licence terms. It is used because it is quarterly and covers
+more of our cities than any official asking-rent series that is published as figures.
+
+Cross-checks, also stored as older rows:
+
+- **Berlin:** IBB Wohnungsmarktbericht 2025 gives a median asking rent of 15.78 for 2025
+  ([summary](https://www.ibb.de/media/dokumente/publikationen/berliner-wohnungsmarkt/wohnungsmarktbericht/2025/ibb-wmb-2025-zusammenfassung_de.pdf)),
+  against GREIX's 15.80.
+- **Munich, Frankfurt, Stuttgart:** the BBSR's 2025 medians (revised series, re-lets of 30–130 m²)
+  are 21.01, 16.64 and 16.02. GREIX is higher in Munich, partly because it is nine months newer.
+
+The watcher checks the GREIX and BBSR pages, so a new quarter or year opens a review.
+
+**Census of existing tenancies (last fallback)**
+
+Average net cold rent of existing tenancies on census day, 15 May 2022, from the
 [Destatis Census 2022 press release no. 45](https://www.destatis.de/DE/Presse/Pressemitteilungen/Zensus2022-Pressemitteilungen/PM_zenus2022_45.html)
-(25 June 2024, as corrected: Munich 12.89, not 12.98). New contracts are usually well above these
-averages, and the API says so.
+(25 June 2024, as corrected: Munich 12.89, not 12.98). Old contracts pull this average far below
+what a new contract costs: Berlin 7.67 against 15.80.
 
 | Region | EUR per m² |
 | --- | --- |
@@ -62,7 +102,7 @@ averages, and the API says so.
 | Berlin | 7.67 |
 | Hagen | 5.39 |
 | Chemnitz | 5.26 |
-| Germany (fallback for other cities) | 7.28 |
+| Germany | 7.28 |
 
 More cities can be added from the Census 2022 municipality tables
 ([Destatis](https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Wohnen/_Grafik/_Interaktiv/nettokaltmieten.html)).

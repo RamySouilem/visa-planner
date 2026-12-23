@@ -163,24 +163,36 @@ describe('API (e2e)', () => {
     const get = (location?: string) =>
       request(app.getHttpServer()).get('/v1/rent').query(location === undefined ? {} : { location });
 
-    it('returns the Census 2022 figure for Munich with estimates and source', async () => {
+    it('returns the newest asking rent for Munich with estimates and source', async () => {
       const res = await get('München, Bayern, Deutschland').expect(200);
       expect(res.body).toMatchObject({
         matched: true,
         region: { slug: 'munich' },
-        eurPerM2: '12.89',
-        referenceDate: '2022-05-15',
-        source: { key: 'de-destatis-census-2022-rents' },
+        eurPerM2: '23.70',
+        measure: 'ASKING',
+        referenceDate: '2026-09-30',
+        source: { key: 'de-greix-rents-2026q3' },
       });
       expect(res.body.estimates).toEqual([
-        { rooms: 1, sizeM2: 40, monthlyColdRentEur: '515.60' },
-        { rooms: 2, sizeM2: 60, monthlyColdRentEur: '773.40' },
+        { rooms: 1, sizeM2: 40, monthlyColdRentEur: '948.00' },
+        { rooms: 2, sizeM2: 60, monthlyColdRentEur: '1422.00' },
       ]);
     });
 
-    it('falls back to the national average for an unknown city', async () => {
+    it('uses the asking rent for Berlin, not the census of existing tenancies', async () => {
+      const res = await get('Berlin, Germany').expect(200);
+      expect(res.body).toMatchObject({ region: { slug: 'berlin' }, eurPerM2: '15.80', measure: 'ASKING' });
+    });
+
+    it('falls back to the national asking rent for an unknown city', async () => {
       const res = await get('Frankfurt (Oder)').expect(200);
-      expect(res.body).toMatchObject({ matched: false, region: { slug: 'germany' }, eurPerM2: '7.28' });
+      expect(res.body).toMatchObject({
+        matched: false,
+        region: { slug: 'germany' },
+        eurPerM2: '11.11',
+        measure: 'ASKING',
+        source: { key: 'de-bbsr-wohnungsmieten-2025' },
+      });
     });
 
     it('requires a location', async () => {

@@ -33,6 +33,15 @@ enum RegionKind {
   CITY
 }
 
+/// What a rent figure measures. Declared in order of preference: the rent API uses an asking rent
+/// when one exists, because that is what someone moving to a city pays.
+enum RentMeasure {
+  /// Asking rents of flats advertised for new lettings.
+  ASKING
+  /// Rents of all existing tenancies, e.g. the census; lower, as old contracts are cheaper.
+  EXISTING
+}
+
 enum ThresholdPeriod {
   YEAR
   MONTH
@@ -171,6 +180,7 @@ model RentStat {
   id            String   @id @default(uuid()) @db.Uuid
   regionId      String   @map("region_id") @db.Uuid
   eurPerM2      Decimal  @map("eur_per_m2") @db.Decimal(6, 2)
+  measure       RentMeasure @default(EXISTING)
   /// The date the statistic describes, e.g. the census day 2022-05-15.
   referenceDate DateTime @map("reference_date") @db.Date
   /// The date the figure was published and became usable.

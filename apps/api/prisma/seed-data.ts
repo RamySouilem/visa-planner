@@ -57,6 +57,8 @@ export interface SeedRentStat {
   regionSlug: string;
   /** Euros per square metre as a decimal string. */
   eurPerM2: string;
+  /** ASKING: flats advertised for new lettings. EXISTING: all current tenancies (census). */
+  measure: 'ASKING' | 'EXISTING';
   referenceDate: string;
   validFrom: string;
   note: string | null;
@@ -193,6 +195,61 @@ export const sources: SeedSource[] = [
     url: 'https://www.destatis.de/DE/Presse/Pressemitteilungen/Zensus2022-Pressemitteilungen/PM_zenus2022_45.html',
     publisher: 'Federal Statistical Office (Destatis)',
     title: 'Zensus 2022: Drei Viertel aller Wohnungen mit Gas oder Öl beheizt (press release no. 45, 25 June 2024, corrected)',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: false,
+  },
+  {
+    key: 'de-greix-rents-2026q3',
+    url: 'https://www.kielinstitut.de/fileadmin/Dateiverwaltung/IfW-Publications/fis-import/0ed55a67-12ea-4348-ae8a-3446d5024451-mietpreisindex_2026q3_de.pdf',
+    publisher: 'Kiel Institute for the World Economy (IfW Kiel), a research institute; data: VALUE Marktdatenbank',
+    title: 'GREIX Mietpreisindex: Ergebnisse für 2026 Q3 (15 October 2026)',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: false,
+  },
+  {
+    // The page that links each new quarter and the Excel download; a change means a new release.
+    key: 'de-greix-rents-page',
+    url: 'https://www.kielinstitut.de/de/institut/forschungszentren/makrooekonomie/makrofinanzen/mietpreisindex/',
+    publisher: 'Kiel Institute for the World Economy (IfW Kiel), a research institute; data: VALUE Marktdatenbank',
+    title: 'GREIX Mietpreisindex',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-bbsr-wohnungsmieten-2025',
+    url: 'https://www.bbsr.bund.de/BBSR/DE/forschung/fachbeitraege/wohnen-immobilien/mieten-preise/mieten/wohnungsmieten.html',
+    publisher: 'Federal Institute for Research on Building, Urban Affairs and Spatial Development (BBSR)',
+    title: 'Fachbeitrag Wohnungsmieten: Angebotsmieten 2025 (revised series, 10 June 2026)',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: true,
+  },
+  {
+    key: 'de-bundestag-21-2478',
+    url: 'https://dserver.bundestag.de/btd/21/024/2102478.pdf',
+    publisher: 'Federal Government (Deutscher Bundestag, Drucksache 21/2478); data: BBSR-Wohnungsmarktbeobachtung',
+    title: 'Antwort der Bundesregierung: Entwicklung von Miet- und Wohnkosten in Baden-Württemberg (29 October 2025)',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: false,
+  },
+  {
+    key: 'de-ibb-wmb-2025',
+    url: 'https://www.ibb.de/media/dokumente/publikationen/berliner-wohnungsmarkt/wohnungsmarktbericht/2025/ibb-wmb-2025-zusammenfassung_de.pdf',
+    publisher: 'Investitionsbank Berlin (IBB), the state development bank of Berlin',
+    title: 'IBB Wohnungsmarktbericht 2025, summary (March 2026)',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: false,
+  },
+  {
+    key: 'de-nrwbank-wmp-hagen-2025',
+    url: 'https://www.nrwbank.de/.galleries/downloads/Research/wob/WMP/kreisfreie-staedte/NRW.BANK-Wohnungsmarktprofil-Hagen-2025.pdf',
+    publisher: 'NRW.BANK, the state development bank of North Rhine-Westphalia',
+    title: 'Wohnungsmarktprofil Hagen 2025 (February 2026)',
     kind: 'STATISTIC',
     language: 'de',
     watched: false,
@@ -461,14 +518,99 @@ export const regions: SeedRegion[] = [
 const census = (regionSlug: string, eurPerM2: string, note: string = CENSUS_NOTE): SeedRentStat => ({
   regionSlug,
   eurPerM2,
+  measure: 'EXISTING',
   referenceDate: CENSUS_DAY,
   validFrom: CENSUS_RENTS_PUBLISHED,
   note,
   sourceKey: 'de-destatis-census-2022-rents',
 });
 
-/** Figures as printed in the Destatis press release (Munich as corrected: 12.89, not 12.98). */
+/** GREIX 2026 Q3: the quarter's last day, and the day the results came out. */
+const GREIX_QUARTER_END = '2026-09-30';
+const GREIX_PUBLISHED = '2026-10-15';
+const GREIX_NOTE =
+  'Average asking net cold rent of advertised flats in 2026 Q3, quality-adjusted (hedonic). ' +
+  'Source: Kiel Institut für Weltwirtschaft auf Basis der VALUE Marktdatenbank';
+
+const greix = (regionSlug: string, eurPerM2: string, note: string = GREIX_NOTE): SeedRentStat => ({
+  regionSlug,
+  eurPerM2,
+  measure: 'ASKING',
+  referenceDate: GREIX_QUARTER_END,
+  validFrom: GREIX_PUBLISHED,
+  note,
+  sourceKey: 'de-greix-rents-2026q3',
+});
+
+const BBSR_NOTE =
+  'Median asking net cold rent of advertised re-let flats of 30–130 m² in existing buildings, 2025 (BBSR, IDN ImmoDaten)';
+
+const bbsr2025 = (regionSlug: string, eurPerM2: string, note: string = BBSR_NOTE): SeedRentStat => ({
+  regionSlug,
+  eurPerM2,
+  measure: 'ASKING',
+  referenceDate: '2025-12-31',
+  validFrom: '2026-06-10',
+  note,
+  sourceKey: 'de-bbsr-wohnungsmieten-2025',
+});
+
+/**
+ * Asking rents (what a newcomer pays) come first in the API; the census of existing tenancies
+ * stays as history and as the last fallback. The API picks the asking rent with the latest
+ * reference date. Checked on 2026-12-23; see docs/data-sources.md.
+ *
+ * - GREIX 2026 Q3 levels, as printed in the results PDF (one decimal). It covers Munich,
+ *   Frankfurt, Hamburg, Stuttgart, Berlin, Potsdam and Chemnitz, not Heidelberg or Hagen.
+ * - BBSR 2025 (revised series) for Germany and the three cities the BBSR names, as a cross-check.
+ * - IBB 2025 for Berlin, a second source: 15.78 against GREIX's 15.80.
+ * - Heidelberg and Hagen: the newest official asking rents found, both for 2024.
+ * - Census 2022 as printed in the Destatis press release (Munich as corrected: 12.89, not 12.98).
+ */
 export const rentStats: SeedRentStat[] = [
+  greix('munich', '23.70'),
+  greix('frankfurt', '17.90'),
+  greix('hamburg', '16.50'),
+  greix('stuttgart', '16.40'),
+  greix('berlin', '15.80'),
+  greix('potsdam', '15.00'),
+  greix('chemnitz', '6.30'),
+
+  bbsr2025('germany', '11.11', 'Average asking net cold rent of advertised re-let flats in Germany, 2025 (BBSR, IDN ImmoDaten)'),
+  bbsr2025('munich', '21.01'),
+  bbsr2025('frankfurt', '16.64'),
+  bbsr2025('stuttgart', '16.02'),
+  {
+    regionSlug: 'berlin',
+    eurPerM2: '15.78',
+    measure: 'ASKING',
+    referenceDate: '2025-12-31',
+    validFrom: '2026-03-06',
+    note: 'Median asking net cold rent of advertised flats in Berlin, 2025 (IBB, VALUE Marktdatenbank)',
+    sourceKey: 'de-ibb-wmb-2025',
+  },
+  {
+    regionSlug: 'heidelberg',
+    eurPerM2: '15.03',
+    measure: 'ASKING',
+    referenceDate: '2024-12-31',
+    validFrom: '2025-10-29',
+    note:
+      'Asking net cold rent of advertised flats of 40–100 m² (new and existing buildings), 2024, ' +
+      'BBSR-Wohnungsmarktbeobachtung as given by the Federal Government',
+    sourceKey: 'de-bundestag-21-2478',
+  },
+  {
+    regionSlug: 'hagen',
+    eurPerM2: '7.00',
+    measure: 'ASKING',
+    referenceDate: '2024-12-31',
+    // The report gives only the month ("Februar 2026"), so the first of it.
+    validFrom: '2026-02-01',
+    note: 'Median asking net cold rent of re-let flats in existing buildings, 2024 (NRW.BANK, empirica/VALUE)',
+    sourceKey: 'de-nrwbank-wmp-hagen-2025',
+  },
+
   census('germany', '7.28'),
   census('hamburg', '9.16', `${CENSUS_NOTE}. Hamburg is a city-state; this is the state figure`),
   census('munich', '12.89'),

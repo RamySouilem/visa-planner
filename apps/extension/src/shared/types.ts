@@ -75,6 +75,8 @@ export interface RentResponse {
   matched: boolean;
   region: { slug: string; nameEn: string };
   eurPerM2: string;
+  /** ASKING: advertised rents for new lettings. EXISTING: census of current tenancies. Absent in old cached answers. */
+  measure?: 'ASKING' | 'EXISTING';
   estimates: { rooms: number; sizeM2: number; monthlyColdRentEur: string }[];
   referenceDate: string;
   note: string | null;
