@@ -93,7 +93,8 @@ tag `extension-v<version>`; the
    JSON-LD (title, city, salary). Without JSON-LD it falls back to page selectors in
    `src/content/sites.ts`, which need updating when the sites change their markup.
 2. It guesses an ISCO-08 occupation group from the job title (keyword rules in
-   `src/shared/isco.ts`) and uses the lower end of the salary range.
+   `src/shared/isco.ts`) and uses the lower end of the salary range. When the title is misread,
+   you pick the right job category in the panel and the ad is checked again.
 3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
    Answers are cached in the service worker for 10 minutes, so reopening an ad doesn't call the API
@@ -119,7 +120,7 @@ you save it.
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 | `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used. For 2027 wages, a labelled estimate on the 2026 tax rules until the 2027 changes are final |
 | `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
-| `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used |
+| `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used, plus how far the salary is from the next threshold that applies |
 
 Every response carries security headers ([helmet](https://helmetjs.github.io/)). `/v1` routes are rate
 limited per client IP to `RATE_LIMIT_PER_MINUTE` requests a minute (120 by default) and answer 429
@@ -174,6 +175,11 @@ in the Light, Dark, Dim and High contrast themes:
 The panel in System (dark here), Light, Dark, Dim and High contrast:
 
 ![The panel in each theme](docs/screenshots/panel-themes.png)
+
+How far the salary is from each visa threshold that applies to you, and where the monthly gross
+pay goes (tax, social insurance, rent and what's left), in Light, Dark, Dim and High contrast:
+
+![Salary against the thresholds and the pay breakdown in each theme](docs/screenshots/panel-charts.png)
 
 ## Disclaimer
 

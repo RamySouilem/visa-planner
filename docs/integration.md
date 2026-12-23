@@ -135,6 +135,23 @@ curl -s localhost:3000/v1/eligibility -H 'content-type: application/json' -d '{
     { "route": "DE_SKILLED_WORKER", "status": "LIKELY", "requiresAgencyApproval": true, "...": "..." },
     { "route": "DE_PRACTICAL_EXPERIENCE", "status": "UNKNOWN", "requiresAgencyApproval": true, "...": "..." }
   ],
+  "salary": {
+    "annualSalaryCents": 6500000,
+    "milestones": [
+      {
+        "code": "DE_BLUE_CARD_REDUCED",
+        "route": "DE_BLUE_CARD",
+        "label": "EU Blue Card, with agency approval",
+        "amountCents": 4593420,
+        "met": true,
+        "gapCents": 0,
+        "legalBasis": "§ 18g Abs. 1 Satz 2 und Abs. 2 AufenthG",
+        "sourceUrl": "https://www.bundesanzeiger.de/..."
+      },
+      { "code": "DE_BLUE_CARD_STANDARD", "met": true, "gapCents": 0, "...": "..." }
+    ],
+    "next": null
+  },
   "disclaimer": "An estimate to help you plan, not legal advice. The immigration authority and the Federal Employment Agency decide."
 }
 ```
@@ -160,6 +177,13 @@ The four routes always come back, in this order:
 To pick a headline the way the extension does, rank `ELIGIBLE` > `LIKELY` > `UNKNOWN` >
 `NOT_ELIGIBLE` and keep the route order for ties. Show each `reasons[].message` as it is.
 Treat the `reasons[].code` values as stable identifiers.
+
+`salary` lists the salary thresholds that apply to this person, lowest first, and whether each is
+met. A threshold is left out when its route is closed by something a raise can't fix, such as no
+degree for the Blue Card, so `next` (the lowest one not met, or `null`) is always reachable by
+salary alone. Use `next.gapCents` for a line like "€2,400 short of the Blue Card". The codes are
+`DE_BESCHV_6_EXPERIENCE`, `DE_BLUE_CARD_REDUCED`, `DE_BLUE_CARD_STANDARD` and
+`DE_AGE_45_MINIMUM` (55% of the pension contribution ceiling, for a first permit from age 45).
 
 ### `POST /v1/net-pay`
 
@@ -314,7 +338,23 @@ export interface EligibilityResponse {
     reasons: { code: string; message: string }[];
     thresholds: { code: string; amountCents: number; legalBasis: string; sourceUrl: string }[];
   }[];
+  salary: {
+    annualSalaryCents: number;
+    milestones: SalaryMilestone[];
+    next: SalaryMilestone | null;
+  };
   disclaimer: string;
+}
+
+export interface SalaryMilestone {
+  code: 'DE_BESCHV_6_EXPERIENCE' | 'DE_BLUE_CARD_REDUCED' | 'DE_BLUE_CARD_STANDARD' | 'DE_AGE_45_MINIMUM';
+  route: string;
+  label: string;
+  amountCents: number;
+  met: boolean;
+  gapCents: number;
+  legalBasis: string;
+  sourceUrl: string;
 }
 
 export interface NetPayResponse {
