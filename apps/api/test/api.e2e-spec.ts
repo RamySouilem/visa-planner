@@ -186,5 +186,43 @@ describe('API (e2e)', () => {
     it('requires a location', async () => {
       await get().expect(400);
     });
+
+    it('does not match a state that has no rent figure', async () => {
+      const res = await get('Bayern').expect(200);
+      expect(res.body).toMatchObject({ matched: false, region: { slug: 'germany' } });
+    });
+  });
+
+  describe('GET /v1/pay/typical', () => {
+    const get = (query: Record<string, string>) => request(app.getHttpServer()).get('/v1/pay/typical').query(query);
+
+    it('suggests the German IT median for a remote software job', async () => {
+      const res = await get({ location: 'Germany (Remote)', isco08: '2512' }).expect(200);
+      expect(res.body).toMatchObject({
+        region: { slug: 'germany' },
+        occupation: { kldb: '43' },
+        method: 'NATIONAL_OCCUPATION',
+        estimate: false,
+        monthlyMedianEur: '6114.00',
+        annualEur: 73_400,
+        referenceDate: '2025-12-31',
+        validFrom: '2026-10-01',
+        source: { key: 'de-ba-entgeltstatistik-2025' },
+      });
+    });
+
+    it('scales it to a city and labels the estimate', async () => {
+      const res = await get({ location: 'Munich, Bavaria, Germany', isco08: '2512' }).expect(200);
+      expect(res.body).toMatchObject({ region: { slug: 'munich' }, method: 'SCALED_OCCUPATION', estimate: true, annualEur: 97_400 });
+    });
+
+    it('uses the state for a city without its own figure', async () => {
+      const res = await get({ location: 'Heidelberg' }).expect(200);
+      expect(res.body).toMatchObject({ region: { slug: 'baden-wuerttemberg' }, method: 'REGION_ALL', monthlyMedianEur: '4546.00' });
+    });
+
+    it('rejects a malformed occupation code', async () => {
+      await get({ isco08: '25' }).expect(400);
+    });
   });
 });

@@ -82,6 +82,23 @@ export interface RentResponse {
   assumptions: string[];
 }
 
+/** GET /v1/pay/typical: what a job like this usually pays where it is. */
+export interface TypicalPayResponse {
+  region: { slug: string; nameEn: string; kind: string };
+  occupation: { kldb: string; label: string } | null;
+  method: 'REGION_OCCUPATION' | 'NATIONAL_OCCUPATION' | 'SCALED_OCCUPATION' | 'REGION_ALL';
+  /** True when the figure is the API's own calculation from official figures. */
+  estimate: boolean;
+  monthlyMedianEur: string;
+  annualEur: number;
+  /** One sentence on what the figure covers. */
+  basis: string;
+  referenceDate: string;
+  validFrom: string;
+  source: { url: string; title: string };
+  assumptions: string[];
+}
+
 export interface CheckRequest {
   type: 'visa-planner/check';
   job: JobInfo;
@@ -106,6 +123,8 @@ export interface CheckResult {
   eligibility: EligibilityResponse | null;
   netPay: NetPayResponse | null;
   rent: RentResponse | null;
+  /** Typical pay for the ad, fetched only when it lists no salary. Never used for the check itself. */
+  salarySuggestion?: TypicalPayResponse | null;
 }
 
 export interface CheckError {

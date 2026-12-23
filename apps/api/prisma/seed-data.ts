@@ -49,12 +49,28 @@ export interface SeedRegion {
   nameEn: string;
   kind: 'COUNTRY' | 'STATE' | 'CITY';
   country: string;
+  /** The federal state a city lies in; omitted for states and the country. */
+  parentSlug?: string;
 }
 
 export interface SeedRentStat {
   regionSlug: string;
   /** Euros per square metre as a decimal string. */
   eurPerM2: string;
+  referenceDate: string;
+  validFrom: string;
+  note: string | null;
+  sourceKey: string;
+}
+
+export interface SeedPayStat {
+  regionSlug: string;
+  /** KldB 2010 occupation group code, or "ALL" for every occupation. */
+  occupation: string;
+  /** Euros per month as decimal strings. */
+  medianEur: string;
+  lowerQuartileEur: string | null;
+  upperQuartileEur: string | null;
   referenceDate: string;
   validFrom: string;
   note: string | null;
@@ -177,6 +193,15 @@ export const sources: SeedSource[] = [
     url: 'https://www.destatis.de/DE/Presse/Pressemitteilungen/Zensus2022-Pressemitteilungen/PM_zenus2022_45.html',
     publisher: 'Federal Statistical Office (Destatis)',
     title: 'Zensus 2022: Drei Viertel aller Wohnungen mit Gas oder Öl beheizt (press release no. 45, 25 June 2024, corrected)',
+    kind: 'STATISTIC',
+    language: 'de',
+    watched: false,
+  },
+  {
+    key: 'de-ba-entgeltstatistik-2025',
+    url: 'https://statistik.arbeitsagentur.de/DE/Statischer-Content/Statistiken/Fachstatistiken/Beschaeftigung/Generische-Publikationen/Blickpunkt-Arbeitsmarkt-Analyse-zur-Entgeltstatistik.pdf?__blob=publicationFile&v=1',
+    publisher: 'Federal Employment Agency, Statistics (Statistik der Bundesagentur für Arbeit)',
+    title: 'Blickpunkt Arbeitsmarkt: Analyse zur Entgeltstatistik 2025 (October 2026), figures 6, 12 and 13',
     kind: 'STATISTIC',
     language: 'de',
     watched: false,
@@ -407,15 +432,30 @@ const CENSUS_NOTE =
 
 export const regions: SeedRegion[] = [
   { slug: 'germany', name: 'Deutschland', nameEn: 'Germany', kind: 'COUNTRY', country: 'DE' },
+  // Federal states. Hamburg, Berlin and Bremen are city-states: one row each serves as both.
+  { slug: 'baden-wuerttemberg', name: 'Baden-Württemberg', nameEn: 'Baden-Württemberg', kind: 'STATE', country: 'DE' },
+  { slug: 'bavaria', name: 'Bayern', nameEn: 'Bavaria', kind: 'STATE', country: 'DE' },
+  { slug: 'brandenburg', name: 'Brandenburg', nameEn: 'Brandenburg', kind: 'STATE', country: 'DE' },
+  { slug: 'bremen', name: 'Bremen', nameEn: 'Bremen', kind: 'STATE', country: 'DE' },
   { slug: 'hamburg', name: 'Hamburg', nameEn: 'Hamburg', kind: 'STATE', country: 'DE' },
-  { slug: 'munich', name: 'München', nameEn: 'Munich', kind: 'CITY', country: 'DE' },
-  { slug: 'frankfurt', name: 'Frankfurt am Main', nameEn: 'Frankfurt', kind: 'CITY', country: 'DE' },
-  { slug: 'stuttgart', name: 'Stuttgart', nameEn: 'Stuttgart', kind: 'CITY', country: 'DE' },
-  { slug: 'heidelberg', name: 'Heidelberg', nameEn: 'Heidelberg', kind: 'CITY', country: 'DE' },
-  { slug: 'potsdam', name: 'Potsdam', nameEn: 'Potsdam', kind: 'CITY', country: 'DE' },
+  { slug: 'hesse', name: 'Hessen', nameEn: 'Hesse', kind: 'STATE', country: 'DE' },
+  { slug: 'mecklenburg-vorpommern', name: 'Mecklenburg-Vorpommern', nameEn: 'Mecklenburg-Western Pomerania', kind: 'STATE', country: 'DE' },
+  { slug: 'lower-saxony', name: 'Niedersachsen', nameEn: 'Lower Saxony', kind: 'STATE', country: 'DE' },
+  { slug: 'north-rhine-westphalia', name: 'Nordrhein-Westfalen', nameEn: 'North Rhine-Westphalia', kind: 'STATE', country: 'DE' },
+  { slug: 'rhineland-palatinate', name: 'Rheinland-Pfalz', nameEn: 'Rhineland-Palatinate', kind: 'STATE', country: 'DE' },
+  { slug: 'saarland', name: 'Saarland', nameEn: 'Saarland', kind: 'STATE', country: 'DE' },
+  { slug: 'saxony', name: 'Sachsen', nameEn: 'Saxony', kind: 'STATE', country: 'DE' },
+  { slug: 'saxony-anhalt', name: 'Sachsen-Anhalt', nameEn: 'Saxony-Anhalt', kind: 'STATE', country: 'DE' },
+  { slug: 'schleswig-holstein', name: 'Schleswig-Holstein', nameEn: 'Schleswig-Holstein', kind: 'STATE', country: 'DE' },
+  { slug: 'thuringia', name: 'Thüringen', nameEn: 'Thuringia', kind: 'STATE', country: 'DE' },
   { slug: 'berlin', name: 'Berlin', nameEn: 'Berlin', kind: 'CITY', country: 'DE' },
-  { slug: 'hagen', name: 'Hagen', nameEn: 'Hagen', kind: 'CITY', country: 'DE' },
-  { slug: 'chemnitz', name: 'Chemnitz', nameEn: 'Chemnitz', kind: 'CITY', country: 'DE' },
+  { slug: 'munich', name: 'München', nameEn: 'Munich', kind: 'CITY', country: 'DE', parentSlug: 'bavaria' },
+  { slug: 'frankfurt', name: 'Frankfurt am Main', nameEn: 'Frankfurt', kind: 'CITY', country: 'DE', parentSlug: 'hesse' },
+  { slug: 'stuttgart', name: 'Stuttgart', nameEn: 'Stuttgart', kind: 'CITY', country: 'DE', parentSlug: 'baden-wuerttemberg' },
+  { slug: 'heidelberg', name: 'Heidelberg', nameEn: 'Heidelberg', kind: 'CITY', country: 'DE', parentSlug: 'baden-wuerttemberg' },
+  { slug: 'potsdam', name: 'Potsdam', nameEn: 'Potsdam', kind: 'CITY', country: 'DE', parentSlug: 'brandenburg' },
+  { slug: 'hagen', name: 'Hagen', nameEn: 'Hagen', kind: 'CITY', country: 'DE', parentSlug: 'north-rhine-westphalia' },
+  { slug: 'chemnitz', name: 'Chemnitz', nameEn: 'Chemnitz', kind: 'CITY', country: 'DE', parentSlug: 'saxony' },
 ];
 
 const census = (regionSlug: string, eurPerM2: string, note: string = CENSUS_NOTE): SeedRentStat => ({
@@ -439,4 +479,58 @@ export const rentStats: SeedRentStat[] = [
   census('berlin', '7.67'),
   census('hagen', '5.39'),
   census('chemnitz', '5.26'),
+];
+
+const PAY_REFERENCE_DATE = '2025-12-31';
+/** The report gives only the month ("Veröffentlichung: Oktober 2026"), so the first of it. */
+const PAY_PUBLISHED = '2026-10-01';
+const PAY_NOTE =
+  'Median gross monthly pay of full-time employees subject to social insurance (core group) at their place of work, ' +
+  'including one-off payments, up to the pension contribution ceiling';
+
+const ba = (
+  regionSlug: string,
+  occupation: string,
+  [lowerQuartileEur, medianEur, upperQuartileEur]: [string, string, string],
+  note: string = PAY_NOTE,
+): SeedPayStat => ({
+  regionSlug,
+  occupation,
+  medianEur,
+  lowerQuartileEur,
+  upperQuartileEur,
+  referenceDate: PAY_REFERENCE_DATE,
+  validFrom: PAY_PUBLISHED,
+  note,
+  sourceKey: 'de-ba-entgeltstatistik-2025',
+});
+
+/**
+ * Quartiles and medians as printed in the BA report (25% quantile, median, 75% quantile, in euros
+ * per month). Figure 6: occupation groups, Germany. Figure 12: Germany and the states. Figure 13:
+ * the ten districts with the highest medians, of which three cities are in our region list.
+ * Regional pay by occupation exists only in the interactive Entgeltatlas, which has no download.
+ */
+export const payStats: SeedPayStat[] = [
+  ba('germany', '43', ['4751.00', '6114.00', '7650.00'], `${PAY_NOTE}. KldB 2010 group 43: IT and other ICT occupations`),
+  ba('germany', 'ALL', ['3207.00', '4217.00', '5694.00']),
+  ba('hamburg', 'ALL', ['3557.00', '4768.00', '6633.00']),
+  ba('baden-wuerttemberg', 'ALL', ['3458.00', '4546.00', '6177.00']),
+  ba('hesse', 'ALL', ['3394.00', '4530.00', '6303.00']),
+  ba('berlin', 'ALL', ['3332.00', '4459.00', '6146.00']),
+  ba('bremen', 'ALL', ['3315.00', '4392.00', '5902.00']),
+  ba('bavaria', 'ALL', ['3333.00', '4363.00', '5996.00']),
+  ba('north-rhine-westphalia', 'ALL', ['3241.00', '4231.00', '5630.00']),
+  ba('saarland', 'ALL', ['3188.00', '4149.00', '5254.00']),
+  ba('rhineland-palatinate', 'ALL', ['3178.00', '4124.00', '5417.00']),
+  ba('lower-saxony', 'ALL', ['3107.00', '4029.00', '5296.00']),
+  ba('schleswig-holstein', 'ALL', ['3085.00', '3935.00', '5107.00']),
+  ba('brandenburg', 'ALL', ['2841.00', '3613.00', '4716.00']),
+  ba('saxony', 'ALL', ['2830.00', '3588.00', '4799.00']),
+  ba('saxony-anhalt', 'ALL', ['2838.00', '3563.00', '4592.00']),
+  ba('thuringia', 'ALL', ['2812.00', '3508.00', '4512.00']),
+  ba('mecklenburg-vorpommern', 'ALL', ['2793.00', '3497.00', '4547.00']),
+  ba('munich', 'ALL', ['4113.00', '5600.00', '7791.00'], `${PAY_NOTE}. City of Munich (09162), not the district around it`),
+  ba('stuttgart', 'ALL', ['4098.00', '5551.00', '7441.00']),
+  ba('frankfurt', 'ALL', ['3961.00', '5469.00', '7554.00']),
 ];

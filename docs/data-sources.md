@@ -68,6 +68,40 @@ More cities can be added from the Census 2022 municipality tables
 ([Destatis](https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Wohnen/_Grafik/_Interaktiv/nettokaltmieten.html)).
 The flat sizes in the estimate (40 m² and 60 m²) are our own assumption.
 
+### Typical pay (salary suggestion)
+
+When an ad lists no salary, the extension suggests the typical pay for the job's occupation and
+region. The figures are medians of gross monthly pay of full-time employees subject to social
+insurance (core group) at their place of work on 31 December 2025, including one-off payments and
+capped at the pension contribution ceiling, from the Federal Employment Agency's
+[Analyse zur Entgeltstatistik 2025](https://statistik.arbeitsagentur.de/DE/Statischer-Content/Statistiken/Fachstatistiken/Beschaeftigung/Generische-Publikationen/Blickpunkt-Arbeitsmarkt-Analyse-zur-Entgeltstatistik.pdf?__blob=publicationFile&v=1)
+(Blickpunkt Arbeitsmarkt, published October 2026; stored as valid from 2026-10-01).
+
+| Figure | 25% quantile | Median | 75% quantile | Report |
+| --- | --- | --- | --- | --- |
+| Germany, KldB 2010 group 43 (IT and other ICT occupations) | 4,751 | 6,114 | 7,650 | Figure 6 |
+| Germany, all occupations | 3,207 | 4,217 | 5,694 | Figure 12 |
+| Each of the 16 states, all occupations | | | | Figure 12 |
+| Munich, Stuttgart and Frankfurt am Main (city districts), all occupations | | | | Figure 13 |
+
+How the suggestion is made (`apps/api/src/pay/typical-pay.ts`):
+
+- The ISCO-08 group guessed from the title maps to a KldB 2010 occupation area. Our own mapping:
+  ICT managers (133x), ICT professionals (25xx) and ICT technicians (35xx) are KldB 43. Other
+  occupations get the median for all occupations, and the panel says so.
+- The region is the most specific place in the ad's location with figures: the city, then its
+  state, then Germany.
+- Regional pay by occupation is published only in the interactive
+  [Entgeltatlas](https://web.arbeitsagentur.de/entgeltatlas/), which has no download or open API.
+  So outside Germany as a whole, the IT figure is **our own calculation**: the German IT median
+  times the region's overall median divided by Germany's (for Munich, 6,114 × 5,600 / 4,217). The
+  API returns `estimate: true` and the panel labels it "Estimated". If regional occupation
+  figures are added as rows later, they are used directly.
+- The annual value is the monthly median times 12, rounded to 100 euros.
+
+The BA's [terms of use](https://www.arbeitsagentur.de/nutzungsbedingungen-entgeltatlas) allow
+passing figures on with the source named, and own calculations when marked as such.
+
 Not modelled yet: church tax, tax classes other than I, private health insurance, Saxony's care
 insurance split, and allowances for children.
 

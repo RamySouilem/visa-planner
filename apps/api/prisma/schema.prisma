@@ -56,6 +56,7 @@ model Source {
   thresholds        Threshold[]
   contributionRates ContributionRate[]
   rentStats         RentStat[]
+  payStats          PayStat[]
   snapshots         SourceSnapshot[]
   changes           SourceChange[]
 
@@ -147,17 +148,20 @@ model ContributionRate {
 
 /// A place we have statistics for: a city, a federal state, or the whole country (fallback).
 model Region {
-  id      String     @id @default(uuid()) @db.Uuid
+  id         String     @id @default(uuid()) @db.Uuid
   /// Stable lowercase slug, e.g. "munich", "hamburg", "germany".
-  slug    String     @unique
+  slug       String     @unique
   /// Official German name, e.g. "München".
-  name    String
+  name       String
   /// Common English name, e.g. "Munich".
-  nameEn  String     @map("name_en")
-  kind    RegionKind
-  country String     @db.Char(2)
+  nameEn     String     @map("name_en")
+  kind       RegionKind
+  country    String     @db.Char(2)
+  /// The federal state a city lies in, e.g. "bavaria" for Munich; null for states and the country.
+  parentSlug String?    @map("parent_slug")
 
   rentStats RentStat[]
+  payStats  PayStat[]
 
   @@map("regions")
 }
@@ -180,6 +184,31 @@ model RentStat {
 
   @@unique([regionId, referenceDate])
   @@map("rent_stats")
+}
+
+/// Median gross monthly pay of full-time employees in a region, for all occupations or one
+/// occupation group, from an official statistic.
+model PayStat {
+  id               String   @id @default(uuid()) @db.Uuid
+  regionId         String   @map("region_id") @db.Uuid
+  /// KldB 2010 code of the occupation group, e.g. "43"; "ALL" for every occupation.
+  occupation       String   @db.VarChar(5)
+  medianEur        Decimal  @map("median_eur") @db.Decimal(10, 2)
+  lowerQuartileEur Decimal? @map("lower_quartile_eur") @db.Decimal(10, 2)
+  upperQuartileEur Decimal? @map("upper_quartile_eur") @db.Decimal(10, 2)
+  /// The date the statistic describes, e.g. 2025-12-31.
+  referenceDate    DateTime @map("reference_date") @db.Date
+  /// The date the figure was published and became usable.
+  validFrom        DateTime @map("valid_from") @db.Date
+  note             String?
+  sourceId         String   @map("source_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  region Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+
+  @@unique([regionId, occupation, referenceDate])
+  @@map("pay_stats")
 }
 
 enum CheckTrigger {

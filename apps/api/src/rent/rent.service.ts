@@ -29,7 +29,8 @@ export class RentService {
   constructor(private readonly prisma: PrismaService) {}
 
   async forLocation(location: string, today: Date): Promise<RentResponse> {
-    const regions = await this.prisma.region.findMany({ where: { country: 'DE' } });
+    // Only regions with rent figures: a state that has pay figures but no rent must not match.
+    const regions = await this.prisma.region.findMany({ where: { country: 'DE', rentStats: { some: {} } } });
     const match = matchRegion(location, regions);
     const region = match ?? regions.find((r) => r.slug === 'germany');
     if (!region) {

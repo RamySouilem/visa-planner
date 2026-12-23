@@ -136,7 +136,10 @@ zip, with that changelog section as the release notes.
    `src/shared/isco.ts`) and uses the lower end of the salary range. When the title is misread,
    you pick the right job category in the panel and the ad is checked again.
 3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
-   `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
+   `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`). When an ad
+   lists no salary, it calls `GET /v1/rent` and `GET /v1/pay/typical` instead, and the panel offers
+   the typical pay for the job's region as a suggestion: Tab in the empty field fills it in, or
+   "Use €…" accepts it and checks. Nothing is checked until you accept or type a salary.
    Answers are cached in the service worker for 10 minutes, so reopening an ad doesn't call the API
    again. On LinkedIn, which swaps job ads without a page load, the badge updates within 1.5 s.
 4. The badge shows the most favourable route and the monthly net pay. Clicking it opens a panel
@@ -168,6 +171,7 @@ you save it.
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 | `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used. For 2027 wages, a labelled estimate on the 2026 tax rules until the 2027 changes are final |
 | `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
+| `GET /v1/pay/typical?location=München&isco08=2512` | Typical annual gross pay for a job ad (median of full-time employees, by occupation group and region), what it covers and the source. The extension offers it when an ad lists no salary |
 | `POST`, `GET`, `DELETE /v1/saved-jobs`, `PUT /v1/saved-jobs/profile` | Saved jobs for one browser (`X-Client-Key` header), each with its latest result, check history and official sources under review |
 | `GET /v1/alerts`, `POST /v1/alerts/read` | Alerts raised when a rule change altered a saved job's result |
 | `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used, plus how far the salary is from the next threshold that applies |

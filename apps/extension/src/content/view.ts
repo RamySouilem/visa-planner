@@ -1,7 +1,7 @@
 import type { BarPart, ScaleMark } from '../shared/charts';
 import { ISCO_OPTIONS } from '../shared/isco';
 import { plainCitation, plainReason } from '../shared/law';
-import type { CheckResponse, CheckResult, Profile, RouteStatus } from '../shared/types';
+import type { CheckResponse, CheckResult, Profile, RouteStatus, TypicalPayResponse } from '../shared/types';
 
 export type BadgeTone = 'green' | 'amber' | 'red' | 'grey';
 
@@ -11,6 +11,17 @@ export interface RouteView {
   tone: BadgeTone;
   legalBasis: string;
   reasons: string[];
+}
+
+export interface SalarySuggestionView {
+  annualEur: number;
+  /** e.g. "€73,400". */
+  amount: string;
+  /** Where and for whom, e.g. "Typical for IT occupations in Munich". */
+  label: string;
+  /** What the figure is and how it was made. */
+  basis: string;
+  source: { label: string; url: string } | null;
 }
 
 export interface BadgeView {
@@ -37,6 +48,8 @@ export interface BadgeView {
   breakdown: { label: string; total: string; parts: BarPart[]; note: string | null } | null;
   /** The job category used, which the user can correct. */
   category: { selected: string; corrected: boolean; options: { value: string; label: string }[] } | null;
+  /** Typical annual pay to offer in the salary field when the ad has none. */
+  salarySuggestion: SalarySuggestionView | null;
   /** The result can be saved: the ad has a salary and the routes were checked. */
   saveable: boolean;
   /** What the check assumed about the user, e.g. "University degree, 3 years of work, age 30". */
@@ -98,6 +111,7 @@ const EMPTY: BadgeView = {
   salary: null,
   breakdown: null,
   category: null,
+  salarySuggestion: null,
   saveable: false,
   profile: null,
   disclaimer: null,
@@ -263,7 +277,13 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   };
 
   if (result.salaryUsedEur === null) {
-    return { ...view, label: 'Add a salary to check', headline: 'This ad lists no salary', needsSalary: true };
+    return {
+      ...view,
+      label: 'Add a salary to check',
+      headline: 'This ad lists no salary',
+      needsSalary: true,
+      salarySuggestion: result.salarySuggestion ? toSuggestionView(result.salarySuggestion) : null,
+    };
   }
   if (!best || best === 'NOT_ELIGIBLE') {
     return { ...view, tone: best ? 'red' : 'grey', label: 'No visa route found', detail: net && `${net} net/mo${estimate ? ' (est.)' : ''}`, headline: 'No visa route found' };
@@ -277,5 +297,18 @@ export function toBadgeView(result: CheckResponse): BadgeView {
     headline: top.name,
     best: top,
     routes: others,
+  };
+}
+
+function toSuggestionView(pay: TypicalPayResponse): SalarySuggestionView | null {
+  if (!Number.isFinite(pay.annualEur) || pay.annualEur <= 0) return null;
+  const who = pay.occupation ? pay.occupation.label : 'all jobs';
+  const where = pay.region.slug === 'germany' ? 'Germany' : pay.region.nameEn;
+  return {
+    annualEur: pay.annualEur,
+    amount: euro.format(pay.annualEur),
+    label: `${pay.estimate ? 'Estimate' : 'Median'} for ${who} in ${where}`,
+    basis: `${pay.basis} Median gross pay of full-time employees, ${pay.referenceDate.slice(0, 4)}, times 12.`,
+    source: pay.source.url.startsWith('https://') ? { label: 'Federal Employment Agency pay statistics', url: pay.source.url } : null,
   };
 }
