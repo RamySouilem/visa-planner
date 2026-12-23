@@ -28,15 +28,16 @@ uses the `alarms` permission, which Chrome doesn't show, to check for alerts eve
   their alerts, plots every salary against the Blue Card thresholds now and the next published
   ones, and shows each job's check history.
 - How far the salary is from the next visa threshold, for example "€2,400 a year short of the
-  standard Blue Card threshold (€50,700)", with a number line and a table of every threshold that
-  applies to you.
+  standard Blue Card threshold (€50,700)", with a number line of every threshold that applies to
+  you and a folded table of the amounts.
 - A bar that splits the monthly gross pay into income tax, social insurance, rent and what's left.
 - A job category picker under "How this ad was read". If the ad was read as the wrong category,
   pick the right one (or "None of these") and the ad is checked again. The choice lasts while the
   ad is open.
 - Redesigned badge, panel and popup. The badge names the best route and the monthly net pay. The
-  panel leads with that route and its reasons, then shows net pay and rent, the other routes
-  folded into expandable rows, how the ad was read and the official sources.
+  panel's header shows only that route and its status, then come net pay and rent, every route
+  checked with its reasons and legal basis in folded rows, how the ad was read and the official
+  sources. Legal references read "Section 19c(2) AufenthG" instead of using the section sign.
 - First-run setup: Settings opens on install so checks use your own background. The panel shows
   which profile a result is for, with an Edit link, and saving the profile rechecks the open ad.
 - Settings shows whether the API answers, and how to start it if it doesn't.
