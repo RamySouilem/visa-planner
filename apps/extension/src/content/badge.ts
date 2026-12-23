@@ -236,6 +236,7 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
   header.append(title, close);
   const nodes: Node[] = [header];
 
+  if (view.message) nodes.push(section(el('p', view.message)));
   if (view.error) nodes.push(section(el('p', view.error, 'error'), settingsButton('Open settings', actions)));
 
   if (view.needsSalary) {

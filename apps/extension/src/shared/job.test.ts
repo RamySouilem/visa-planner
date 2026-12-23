@@ -29,7 +29,16 @@ describe('extractJob', () => {
       title: 'Senior Backend Engineer (m/w/d)',
       location: 'München',
       salary: { annualMinEur: 62_000, annualMaxEur: 78_000, period: 'year' },
+      country: 'DE',
     });
+  });
+
+  it('reads the country from JSON-LD, or from the end of the location line', () => {
+    const fromJsonLd = page(jsonLd({ '@type': 'JobPosting', title: 'Dev', jobLocation: { address: { addressLocality: 'Vilnius', addressCountry: 'LT' } } }));
+    expect(extractJob(fromJsonLd, selectors)?.country).toBe('LT');
+    const fromText = page('<h1>.NET developer</h1><div class="location">Vilnius, Vilniaus, Lithuania</div>');
+    expect(extractJob(fromText, selectors)).toMatchObject({ location: 'Vilnius, Vilniaus, Lithuania', country: 'LT' });
+    expect(extractJob(page('<h1>Dev</h1><div class="location">Berlin</div>'), selectors)?.country).toBeNull();
   });
 
   it('finds a JobPosting inside @graph and annualises a monthly salary', () => {

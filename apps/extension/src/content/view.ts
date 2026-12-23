@@ -26,6 +26,8 @@ export interface BadgeView {
   /** The other routes checked. */
   routes: RouteView[];
   error: string | null;
+  /** A plain explanation shown at the top of the panel, for badges that carry no check. */
+  message: string | null;
   notes: string[];
   sources: { label: string; url: string }[];
   needsSalary: boolean;
@@ -89,6 +91,7 @@ const EMPTY: BadgeView = {
   figures: [],
   routes: [],
   error: null,
+  message: null,
   notes: [],
   sources: [],
   needsSalary: false,
@@ -101,6 +104,25 @@ const EMPTY: BadgeView = {
 };
 
 export const LOADING_VIEW: BadgeView = { ...EMPTY, label: 'Checking this job…', headline: 'Checking this job…' };
+
+/** Shown instead of a check when the ad names a country other than Germany. */
+export function outsideGermanyView(countryName: string): BadgeView {
+  return {
+    ...EMPTY,
+    label: 'Germany only for now',
+    headline: `This job is in ${countryName}`,
+    message: 'Visa Planner checks German visas, tax and rent only so far, so it has no result for this ad. More countries are planned.',
+  };
+}
+
+/** Shown when a job page has loaded but neither its JSON-LD nor its page text gave a job title. */
+export const UNREADABLE_VIEW: BadgeView = {
+  ...EMPTY,
+  label: 'Can’t read this job ad',
+  headline: 'Visa Planner can’t read this job ad',
+  message:
+    'The page has no job details in a form Visa Planner knows, so the site has probably changed its layout. Reload the page to try again. If this stays, report it with the page address.',
+};
 
 // How the gap sentence names each threshold.
 const THRESHOLD_NAMES: Record<string, string> = {

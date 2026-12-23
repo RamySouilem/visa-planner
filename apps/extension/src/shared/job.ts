@@ -1,9 +1,12 @@
+import { countryCode, countryFromLocation } from './country';
 import { annualise, parseSalaryText, type ParsedSalary } from './salary';
 
 export interface JobInfo {
   title: string;
   location: string | null;
   salary: ParsedSalary | null;
+  /** ISO 3166-1 alpha-2 code of the ad's country, when the page names one. */
+  country?: string | null;
 }
 
 type Json = Record<string, unknown>;
@@ -33,6 +36,16 @@ function locationFromJsonLd(posting: Json): string | null {
     }
     const name = str(place.name);
     if (name) return name;
+  }
+  return null;
+}
+
+function countryFromJsonLd(posting: Json): string | null {
+  for (const place of asArray(posting.jobLocation)) {
+    if (isObject(place) && isObject(place.address)) {
+      const code = countryCode(place.address.addressCountry);
+      if (code) return code;
+    }
   }
   return null;
 }
@@ -69,7 +82,13 @@ export function extractFromJsonLd(doc: Document): JobInfo | null {
     const posting = findJobPosting(data);
     const title = posting ? str(posting.title) : null;
     if (posting && title) {
-      return { title, location: locationFromJsonLd(posting), salary: salaryFromJsonLd(posting) };
+      const location = locationFromJsonLd(posting);
+      return {
+        title,
+        location,
+        salary: salaryFromJsonLd(posting),
+        country: countryFromJsonLd(posting) ?? countryFromLocation(location),
+      };
     }
   }
   return null;
@@ -97,10 +116,12 @@ export function extractFromPage(doc: Document, selectors: PageSelectors): JobInf
   const title = textOf(doc, selectors.title);
   if (!title) return null;
   const salaryText = textOf(doc, selectors.salary);
+  const location = textOf(doc, selectors.location);
   return {
     title,
-    location: textOf(doc, selectors.location),
+    location,
     salary: salaryText ? parseSalaryText(salaryText) : null,
+    country: countryFromLocation(location),
   };
 }
 

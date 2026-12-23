@@ -7,7 +7,11 @@ import type { SaveJobResponse } from '../background/index';
 import { mountBadge, type BadgeHandle } from './badge';
 import { onlyInside, settleThenRun } from './schedule';
 import { detectJobSite, PAGE_SELECTORS } from './sites';
-import { LOADING_VIEW, toBadgeView } from './view';
+import { countryName } from '../shared/country';
+import { LOADING_VIEW, outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './view';
+
+/** How long a job page may take to render its details before the badge says it can't read them. */
+const UNREADABLE_AFTER_MS = 8_000;
 
 let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
@@ -75,31 +79,76 @@ async function save() {
   badge?.setSave(res.ok ? { kind: 'saved' } : { kind: 'error', message: `Not saved: ${res.error}` });
 }
 
-function scan() {
-  const site = detectJobSite(window.location.href);
-  if (!site) {
-    badge?.remove();
-    badge = null;
-    lastKey = null;
-    current = null;
-    lastResult = null;
-    latestCheck++;
-    return;
-  }
-  const job = extractJob(document, PAGE_SELECTORS[site]);
-  if (!job) return; // the job details have not rendered yet
-  const key = `${window.location.href}|${job.title}|${job.location}|${job.salary?.annualMinEur}`;
-  if (key === lastKey) return;
+/** Drops the result of the ad that was on screen, so late answers and Save ignore it. */
+function forgetCheck() {
+  current = null;
+  lastResult = null;
+  latestCheck++;
+}
+
+/** Replaces the badge with a new one for the ad identified by key. */
+function mount(key: string) {
   lastKey = key;
   badge?.remove();
   badge = mountBadge({
-    onSalary: (salary) => void check(job, { ...current?.overrides, salaryOverrideEur: salary }),
-    onCategory: (isco) => void check(job, { ...current?.overrides, iscoOverride: isco }),
+    onSalary: (salary) => current && void check(current.job, { ...current.overrides, salaryOverrideEur: salary }),
+    onCategory: (isco) => current && void check(current.job, { ...current.overrides, iscoOverride: isco }),
     onOpenSettings: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-settings' }),
     onSave: () => void save(),
     onOpenSaved: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-saved' }),
   });
   badge.setTheme(theme);
+}
+
+/** A badge that explains why there is no check, instead of showing nothing. */
+function showNotice(key: string, view: BadgeView) {
+  if (key === lastKey) return;
+  forgetCheck();
+  mount(key);
+  badge?.update(view);
+}
+
+/** The job page waiting for its details to render, and since when. */
+let waiting: { url: string; since: number } | null = null;
+
+function scan() {
+  const url = window.location.href;
+  const site = detectJobSite(url);
+  if (!site) {
+    badge?.remove();
+    badge = null;
+    lastKey = null;
+    waiting = null;
+    forgetCheck();
+    return;
+  }
+  const job = extractJob(document, PAGE_SELECTORS[site]);
+  if (!job) {
+    // The job details may not have rendered yet. Give them a few seconds, then say so on the page
+    // rather than stay silent: an outdated selector should not look like a broken extension.
+    if (waiting?.url !== url) {
+      waiting = { url, since: Date.now() };
+      // The badge on screen belongs to the previous ad; don't leave its result beside this one.
+      if (lastKey && !lastKey.startsWith(`${url}|`)) {
+        badge?.remove();
+        badge = null;
+        lastKey = null;
+        forgetCheck();
+      }
+      setTimeout(scan, UNREADABLE_AFTER_MS + 100);
+    } else if (Date.now() - waiting.since >= UNREADABLE_AFTER_MS) {
+      showNotice(`${url}|unreadable`, UNREADABLE_VIEW);
+    }
+    return;
+  }
+  waiting = null;
+  if (job.country && job.country !== 'DE') {
+    showNotice(`${url}|${job.title}|${job.country}`, outsideGermanyView(countryName(job.country)));
+    return;
+  }
+  const key = `${url}|${job.title}|${job.location}|${job.salary?.annualMinEur}`;
+  if (key === lastKey) return;
+  mount(key);
   void check(job);
 }
 
