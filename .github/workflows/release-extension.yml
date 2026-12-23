@@ -53,6 +53,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          # The notes are this version's section of the changelog, from its heading to the next one.
+          awk -v heading="## $VERSION" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' apps/extension/CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "apps/extension/CHANGELOG.md has no section '## $VERSION'" >&2
+            exit 1
+          fi
           gh release create "$GITHUB_REF_NAME" "visa-planner-extension-$VERSION.zip" \
             --title "Visa Planner extension $VERSION" \
-            --notes "Unzip, open chrome://extensions, enable developer mode and choose Load unpacked with the unzipped folder. The extension talks to the API on http://localhost:3000; see the README for running it."
+            --notes-file release-notes.md

@@ -1,0 +1,67 @@
+# Extension changelog
+
+Each release's section below becomes the notes of its GitHub Release. The
+[release workflow](../../.github/workflows/release-extension.yml) copies the section whose heading
+matches the tag's version.
+
+## 0.3.0
+
+To install, unzip the file, open `chrome://extensions`, turn on developer mode and choose
+**Load unpacked** with the unzipped folder. The extension talks to the API on
+`http://localhost:3000`; see the README for how to run it.
+
+Upgrading from 0.2.0: pull `main`, then run `pnpm --filter @visa-planner/api db:deploy` for the
+saved jobs tables and `pnpm --filter @visa-planner/api db:seed` for the 2027 thresholds (the seed
+only adds and updates rows). Saved jobs need Redis and the queue worker running beside the API:
+`pnpm --filter @visa-planner/api start:worker:dev`, or `docker compose --profile api up -d --build`,
+which starts both and applies the migrations and seed.
+
+Chrome asks for one new permission when it updates, **Display notifications**. The extension also
+uses the `alarms` permission, which Chrome doesn't show, to check for alerts every 30 minutes.
+
+### New
+
+- Saved jobs with change alerts. Save a job from the panel, and the queue worker rechecks it
+  whenever the rules in force change, such as the 2027 thresholds on 1 January. If the best route,
+  a route's status, a threshold or net pay changes, you get an alert: a count on the toolbar icon
+  and a Chrome notification. The new Saved jobs page, linked from the popup, lists your jobs and
+  their alerts, plots every salary against the Blue Card thresholds now and the next published
+  ones, and shows each job's check history.
+- How far the salary is from the next visa threshold, for example "€2,400 a year short of the
+  standard Blue Card threshold (€50,700)", with a number line of every threshold that applies to
+  you and a folded table of the amounts.
+- A bar that splits the monthly gross pay into income tax, social insurance, rent and what's left.
+- A job category picker under "How this ad was read". If the ad was read as the wrong category,
+  pick the right one (or "None of these") and the ad is checked again. The choice lasts while the
+  ad is open.
+- Redesigned badge, panel and popup. The badge names the best route and the monthly net pay. The
+  panel's header shows only that route and its status, then come net pay and rent, every route
+  checked with its reasons and legal basis in folded rows, how the ad was read and the official
+  sources. Legal references read "Section 19c(2) AufenthG" instead of using the section sign.
+- First-run setup: Settings opens on install so checks use your own background. The panel shows
+  which profile a result is for, with an Edit link, and saving the profile rechecks the open ad.
+- Settings shows whether the API answers, and how to start it if it doesn't.
+- Theme picker: System, Light, Dark, Dim and High contrast. High contrast keeps text at 7:1 or more.
+- Answers are cached for 10 minutes, so reopening an ad doesn't call the API again. A new day or a
+  profile change does.
+- From 1 January 2027 the checks use the 2027 Blue Card and work-permit thresholds, and net pay is
+  shown as a labelled estimate because the 2027 tax rules aren't final yet.
+
+### Fixed
+
+- A slow answer for an earlier ad could overwrite the badge of the current one.
+- A hung API kept the badge loading forever. Calls now stop after 10 seconds and show an error.
+- On busy LinkedIn pages the scan could be put off indefinitely. It now runs within 1.5 seconds.
+- API errors were listed under "How we read this ad".
+- Rechecking after typing a salary showed no loading state.
+
+### Not yet tested
+
+The extension has been tested on sample job pages, not on live LinkedIn or StepStone ads. Those
+sites change their markup often, so if the badge doesn't show or misreads an ad, please open an
+issue with the ad's URL.
+
+## 0.2.0
+
+First release: Blue Card and work-permit checks, net pay and rent for Germany, with a badge on
+LinkedIn and StepStone job pages.
