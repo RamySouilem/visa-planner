@@ -1,3 +1,4 @@
+import { FONT_FAMILY, MARK_SVG } from '../shared/brand';
 import { CHART_CSS, salaryScale, segmentedBar } from '../shared/charts';
 import { THEME_CSS, type Theme } from '../shared/theme';
 import { LOADING_VIEW, type BadgeView, type SalaryView } from './view';
@@ -10,7 +11,7 @@ const STYLE = `
     position: fixed; right: 16px; bottom: var(--bottom, 16px); z-index: 2147483647;
     /* The badge comes first in the DOM, so Tab goes from it into the open panel; the panel is drawn above it. */
     display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px;
-    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text);
+    font: 13px/1.45 ${FONT_FAMILY}; color: var(--text);
   }
   [data-tone="green"] { --tone: var(--green); --tone-bg: var(--green-bg); }
   [data-tone="amber"] { --tone: var(--amber); --tone-bg: var(--amber-bg); }
@@ -31,6 +32,7 @@ const STYLE = `
   }
   .badge:hover { transform: translateY(-1px); }
   .badge:active { transform: none; }
+  .mark { display: block; flex: none; color: var(--text); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); flex: none; }
   .label { font-weight: 600; }
   .detail { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -49,6 +51,8 @@ const STYLE = `
   .head + section { border-top: 1px solid var(--line); }
   h2:focus { outline: none; }
   .title { flex: 1; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; font-weight: 700; }
+  .brand .mark { width: 14px; height: 14px; }
   h2 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
   h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .close {
@@ -258,7 +262,9 @@ export function mountBadge(actions: BadgeActions, doc: Document = document, opti
   const update = (view: BadgeView) => {
     wrap.dataset.tone = view.tone;
     const dot = el('span', null, 'dot');
-    button.replaceChildren(dot, el('span', view.label, 'label'));
+    const mark = el('span');
+    mark.innerHTML = MARK_SVG; // static markup from brand.ts, no page or API text
+    button.replaceChildren(...mark.childNodes, dot, el('span', view.label, 'label'));
     if (view.detail) button.append(el('span', view.detail, 'detail'));
     keepFocus(panel, () =>
       panel.replaceChildren(...renderPanel(view, actions, () => {
@@ -287,7 +293,10 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
   heading.append(h2);
   // The header stays short: the route and its status. Reasons and the law are in "Routes checked".
   if (view.best) heading.append(el('span', view.best.status, 'chip'));
-  title.append(heading);
+  const brand = el('div', null, 'brand');
+  brand.innerHTML = MARK_SVG; // static markup from brand.ts, no page or API text
+  brand.append(el('span', 'Visa Planner'));
+  title.append(brand, heading);
   const close = focusKey(el('button', null, 'close'), 'close');
   close.type = 'button';
   close.setAttribute('aria-label', 'Close Visa Planner');

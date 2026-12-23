@@ -54,6 +54,8 @@ function pairs(t: ThemeTokens, textMin: number): [string, Rgba, Rgba, number][] 
   text('white on button', '#ffffff', t.button);
   edge('field edge', t.field, t.surface);
   edge('focus ring', t.ring, t.surface);
+  // The logo's violet segment is a graphic, so it needs 3:1 to stand out from the panel.
+  edge('brand mark', t.brand, t.surface);
   // Every chart names its parts in text beside it, so chart colours need 3:1 only where the theme
   // promises it: high contrast, where each part must also stand out on its own.
   if (textMin > 4.5) t.viz.forEach((v, i) => edge(`chart colour ${i + 1}`, v, t.surface));

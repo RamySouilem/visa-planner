@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Logo } from '../shared/Logo';
 import { loadProfile } from '../shared/profile';
 import { clientKey, type JobAlert, SavedJobsApi, type SavedJob, type SavedJobsResponse } from '../shared/saved';
 import { bestOf, euro, formatDate, ROUTE_NAMES, STATUS, TRIGGERS } from './format';
@@ -62,6 +63,9 @@ export function SavedApp() {
     <main>
       <header className="page-header">
         <div>
+          <p className="brand-line">
+            <Logo />
+          </p>
           <h1 ref={title} tabIndex={-1}>
             Saved jobs
           </h1>

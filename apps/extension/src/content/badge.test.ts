@@ -199,7 +199,11 @@ describe('mountBadge', () => {
     const badge = mountBadge({ ...noop, onOpenSettings: () => (opened = true) });
     badge.update(toBadgeView(result));
     const root = badge.host.shadowRoot!;
-    expect(root.querySelector('.head')!.textContent).toBe('EU Blue CardLikely');
+    expect(root.querySelector('.heading')!.textContent).toBe('EU Blue CardLikely');
+    // The brand line names the tool; its mark is decoration that screen readers skip.
+    expect(root.querySelector('.brand')!.textContent).toBe('Visa Planner');
+    expect(root.querySelector('.brand svg')!.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('button.badge svg')!.getAttribute('aria-hidden')).toBe('true');
     const routes = Array.from(root.querySelectorAll<HTMLDetailsElement>('.routes details'));
     expect(routes.every((d) => !d.open)).toBe(true);
     expect(routes.map((d) => d.querySelector('summary')!.textContent)).toEqual(['EU Blue CardLikely', 'Skilled workerNot eligible']);
@@ -215,7 +219,7 @@ describe('mountBadge', () => {
     const root = badge.host.shadowRoot!;
     badge.update(outsideGermanyView('Lithuania'));
     expect(root.querySelector('button.badge')!.textContent).toBe('Germany only for now');
-    expect(root.querySelector('.head')!.textContent).toBe('This job is in Lithuania');
+    expect(root.querySelector('.heading')!.textContent).toBe('This job is in Lithuania');
     expect(root.querySelector('.panel')!.textContent).toContain('German visas, tax and rent only');
     expect(root.querySelector('.panel')!.textContent).not.toContain('Save job');
     badge.update(UNREADABLE_VIEW);

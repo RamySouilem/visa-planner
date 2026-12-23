@@ -1,5 +1,6 @@
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("/fonts/AtkinsonHyperlegibleNext.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background: var(--raised); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; min-height: 100vh; background: var(--raised); color: var(--text); font: 14px/1.5 "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 820px; margin: 0 auto; padding: 32px 20px 64px; }
 h1 { margin: 0; font-size: 22px; font-weight: 600; }
 h2 { margin: 0; font-size: 15px; font-weight: 600; }
@@ -98,3 +99,7 @@ summary:hover { color: var(--text); }
 .timeline li[data-changed] { font-weight: 600; }
 .marker { position: absolute; left: -20px; top: 8px; width: 12px; height: 12px; border-radius: 50%; background: var(--tone); border: 2px solid var(--surface); }
 .when { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+.logo { display: inline-flex; align-items: center; gap: 8px; }
+.logo .mark { flex: none; color: var(--text); }
+.brand-line { margin: 0 0 8px; font-size: 13px; font-weight: 700; }

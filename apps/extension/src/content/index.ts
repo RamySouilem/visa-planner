@@ -10,6 +10,7 @@ import { onlyInside, settleThenRun } from './schedule';
 import { extractLinkedInJob } from './linkedin';
 import { detectJobSite, PAGE_SELECTORS, type JobSite } from './sites';
 import { countryName } from '../shared/country';
+import { loadBrandFont } from './font';
 import { LOADING_VIEW, outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './view';
 
 /** How long a job page may take to render its details before the badge says it can't read them. */
@@ -178,6 +179,7 @@ const pageChanged = settleThenRun(scan);
 new MutationObserver((mutations) => {
   if (!onlyInside(mutations, 'visa-planner-badge')) pageChanged();
 }).observe(document.body, { childList: true, subtree: true });
+loadBrandFont();
 scan();
 
 async function applyTheme() {

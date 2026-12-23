@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { loadProfile, saveProfile } from '../shared/profile';
+import { Logo } from '../shared/Logo';
 import { THEMES } from '../shared/theme';
 import { DEFAULT_PROFILE, type Profile } from '../shared/types';
 
@@ -98,7 +99,9 @@ export function App() {
 
   return (
     <main>
-      <h1>Visa Planner</h1>
+      <h1>
+        <Logo />
+      </h1>
       <p>Fill in your background once. Then open a job ad on LinkedIn or StepStone to see your visa routes, net pay and rent.</p>
       <p>
         <a className="saved-link" href="saved.html" target="_blank" rel="noopener">
