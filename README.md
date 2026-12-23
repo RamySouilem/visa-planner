@@ -139,7 +139,7 @@ zip, with that changelog section as the release notes.
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`). When an ad
    lists no salary, it calls `GET /v1/rent` and `GET /v1/pay/typical` instead, and the panel offers
    the typical pay for the job's region as a suggestion: Tab in the empty field fills it in, or
-   "Check with €…" accepts it. Nothing is checked until you accept or type a salary.
+   "Use €…" accepts it and checks. Nothing is checked until you accept or type a salary.
    Answers are cached in the service worker for 10 minutes, so reopening an ad doesn't call the API
    again. On LinkedIn, which swaps job ads without a page load, the badge updates within 1.5 s.
 4. The badge shows the most favourable route and the monthly net pay. Clicking it opens a panel

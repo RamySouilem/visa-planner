@@ -302,14 +302,13 @@ export function toBadgeView(result: CheckResponse): BadgeView {
 
 function toSuggestionView(pay: TypicalPayResponse): SalarySuggestionView | null {
   if (!Number.isFinite(pay.annualEur) || pay.annualEur <= 0) return null;
-  const who = pay.occupation ? pay.occupation.label : 'all full-time jobs';
+  const who = pay.occupation ? pay.occupation.label : 'all jobs';
   const where = pay.region.slug === 'germany' ? 'Germany' : pay.region.nameEn;
-  const year = pay.referenceDate.slice(0, 4);
   return {
     annualEur: pay.annualEur,
     amount: euro.format(pay.annualEur),
-    label: `${pay.estimate ? 'Estimated typical' : 'Typical'} pay for ${who} in ${where}`,
-    basis: `${pay.basis} Median gross pay of full-time employees, ${year}, times 12.`,
+    label: `${pay.estimate ? 'Estimate' : 'Median'} for ${who} in ${where}`,
+    basis: `${pay.basis} Median gross pay of full-time employees, ${pay.referenceDate.slice(0, 4)}, times 12.`,
     source: pay.source.url.startsWith('https://') ? { label: 'Federal Employment Agency pay statistics', url: pay.source.url } : null,
   };
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountBadge } from './badge';
-import { outsideGermanyView, toBadgeView, UNREADABLE_VIEW } from './view';
+import { LOADING_VIEW, outsideGermanyView, toBadgeView, UNREADABLE_VIEW } from './view';
 import { DEFAULT_PROFILE, type CheckResult, type RouteResult, type TypicalPayResponse } from '../shared/types';
 
 const result: CheckResult = {
@@ -185,12 +185,12 @@ describe('toBadgeView', () => {
     expect(view.salarySuggestion).toMatchObject({
       annualEur: 97_400,
       amount: '€97,400',
-      label: 'Estimated typical pay for IT occupations in Munich',
+      label: 'Estimate for IT occupations in Munich',
       source: { url: 'https://statistik.arbeitsagentur.de/report.pdf' },
     });
     expect(view.salarySuggestion?.basis).toMatch(/our calculation\)\. Median gross pay of full-time employees, 2025, times 12\.$/);
     expect(toBadgeView({ ...noSalary, salarySuggestion: { ...suggestion, occupation: null, estimate: false, region: { slug: 'germany', nameEn: 'Germany', kind: 'COUNTRY' } } }).salarySuggestion?.label).toBe(
-      'Typical pay for all full-time jobs in Germany',
+      'Median for all jobs in Germany',
     );
     expect(toBadgeView(result).salarySuggestion).toBeNull();
   });
@@ -228,7 +228,7 @@ describe('mountBadge', () => {
     const badge = mountBadge({ ...noop, onOpenSettings: () => (opened = true) });
     badge.update(toBadgeView(result));
     const root = badge.host.shadowRoot!;
-    expect(root.querySelector('header')!.textContent).toBe('EU Blue CardLikely');
+    expect(root.querySelector('.head')!.textContent).toBe('EU Blue CardLikely');
     const routes = Array.from(root.querySelectorAll<HTMLDetailsElement>('.routes details'));
     expect(routes.every((d) => !d.open)).toBe(true);
     expect(routes.map((d) => d.querySelector('summary')!.textContent)).toEqual(['EU Blue CardLikely', 'Skilled workerNot eligible']);
@@ -244,7 +244,7 @@ describe('mountBadge', () => {
     const root = badge.host.shadowRoot!;
     badge.update(outsideGermanyView('Lithuania'));
     expect(root.querySelector('button.badge')!.textContent).toBe('Germany only for now');
-    expect(root.querySelector('header')!.textContent).toBe('This job is in Lithuania');
+    expect(root.querySelector('.head')!.textContent).toBe('This job is in Lithuania');
     expect(root.querySelector('.panel')!.textContent).toContain('German visas, tax and rent only');
     expect(root.querySelector('.panel')!.textContent).not.toContain('Save job');
     badge.update(UNREADABLE_VIEW);
@@ -323,7 +323,7 @@ describe('mountBadge', () => {
       const { badge, root, input } = mount();
       expect(input.placeholder).toBe('€97,400 typical');
       const hint = root.getElementById(input.getAttribute('aria-describedby')!)!;
-      expect(hint.textContent).toContain('Estimated typical pay for IT occupations in Munich: €97,400 a year');
+      expect(hint.textContent).toBe('Estimate for IT occupations in Munich. Tab fills it. Source');
       expect(hint.querySelector('a')!.getAttribute('href')).toBe('https://statistik.arbeitsagentur.de/report.pdf');
       badge.remove();
     });
@@ -334,6 +334,7 @@ describe('mountBadge', () => {
       expect(tab(input)).toBe(true);
       expect(input.value).toBe('97400');
       expect(root.querySelector('[role="status"]')!.textContent).toBe('Filled in €97,400. Not checked yet.');
+      expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
       expect(tab(input)).toBe(false); // the next Tab leaves the field
       expect(checked).toBe(0);
       badge.remove();
@@ -351,7 +352,7 @@ describe('mountBadge', () => {
     it('checks with the suggestion from its button', () => {
       let checked = 0;
       const { badge, root, input } = mount((value) => (checked = value));
-      (Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Check with €97,400') as HTMLButtonElement).click();
+      (Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Use €97,400') as HTMLButtonElement).click();
       expect(checked).toBe(97_400);
       expect(input.value).toBe('97400');
       badge.remove();
@@ -377,7 +378,7 @@ describe('mountBadge', () => {
     find('Save job').click();
     expect(saves).toBe(1);
     badge.setSave({ kind: 'saving' });
-    expect(find('Saving…').disabled).toBe(true);
+    expect(find('Saving…').getAttribute('aria-disabled')).toBe('true');
     badge.setSave({ kind: 'saved' });
     badge.update(toBadgeView(result));
     expect(root.querySelector('.saved-mark')!.textContent).toBe('✓ Saved');
@@ -392,6 +393,80 @@ describe('mountBadge', () => {
     const badge = mountBadge(noop);
     badge.update(toBadgeView({ ...result, salaryUsedEur: null, eligibility: null, netPay: null }));
     expect(Array.from(badge.host.shadowRoot!.querySelectorAll('button')).some((b) => b.textContent === 'Save job')).toBe(false);
+    badge.remove();
+  });
+});
+
+describe('badge accessibility', () => {
+  const noop = { onSalary() {}, onCategory() {}, onOpenSettings() {}, onSave() {}, onOpenSaved() {} };
+  const open = (badge: ReturnType<typeof mountBadge>) => {
+    const root = badge.host.shadowRoot!;
+    (root.querySelector('button.badge') as HTMLButtonElement).click();
+    return root;
+  };
+
+  it('puts the badge before its panel, so Tab moves from the badge into the open panel', () => {
+    const badge = mountBadge(noop);
+    const root = open(badge);
+    const wrap = root.querySelector('.wrap')!;
+    expect(wrap.firstElementChild!.matches('button.badge')).toBe(true);
+    expect(wrap.children[1]!.matches('.panel')).toBe(true);
+    expect(root.querySelector('.panel')!.getAttribute('aria-labelledby')).toBe('panel-title');
+    expect(root.querySelector('header')).toBeNull(); // a header inside the page's main would be a stray banner landmark
+    badge.remove();
+  });
+
+  it('announces each result once, but not the loading state', () => {
+    const badge = mountBadge(noop);
+    const status = badge.host.shadowRoot!.querySelector('[role="status"]')!;
+    expect(status.textContent).toBe('');
+    badge.update(toBadgeView(result));
+    expect(status.textContent).toBe('Visa Planner: EU Blue Card: likely, €3,200 net/mo');
+    badge.setSave({ kind: 'saved' });
+    expect(status.textContent).toBe('Job saved');
+    badge.remove();
+  });
+
+  it('keeps focus on the same control and open sections open when the panel re-renders', () => {
+    const badge = mountBadge(noop);
+    badge.update(toBadgeView(short));
+    const root = open(badge);
+    root.querySelector<HTMLDetailsElement>('details.more')!.open = true;
+    root.querySelector('select')!.focus();
+    badge.update(toBadgeView(short));
+    expect(root.activeElement).toBe(root.querySelector('select'));
+    expect(root.querySelector<HTMLDetailsElement>('details.more')!.open).toBe(true);
+    badge.remove();
+  });
+
+  it('parks focus on the panel title while a recheck runs, then returns it to the control', () => {
+    const badge = mountBadge(noop);
+    badge.update(toBadgeView(result));
+    const root = open(badge);
+    root.querySelector('select')!.focus();
+    badge.update(LOADING_VIEW);
+    expect(root.activeElement).toBe(root.querySelector('#panel-title'));
+    badge.update(toBadgeView(result));
+    expect(root.activeElement).toBe(root.querySelector('select'));
+    badge.remove();
+  });
+
+  it('keeps focus on the save button while it saves and moves it to Saved jobs after', () => {
+    const badge = mountBadge(noop);
+    badge.update(toBadgeView(result));
+    const root = open(badge);
+    const find = (text: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text) as HTMLButtonElement;
+    find('Save job').focus();
+    badge.setSave({ kind: 'saving' });
+    expect(root.activeElement).toBe(find('Saving…'));
+    badge.setSave({ kind: 'saved' });
+    expect(root.activeElement).toBe(find('Saved jobs'));
+    badge.remove();
+  });
+
+  it('sits higher on sites with a bottom bar', () => {
+    const badge = mountBadge(noop, document, { bottomPx: 64 });
+    expect(badge.host.shadowRoot!.querySelector<HTMLElement>('.wrap')!.style.getPropertyValue('--bottom')).toBe('64px');
     badge.remove();
   });
 });

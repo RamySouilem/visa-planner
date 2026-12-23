@@ -7,8 +7,9 @@ const STYLE = `
   ${THEME_CSS}
   ${CHART_CSS}
   .wrap {
-    position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    position: fixed; right: 16px; bottom: var(--bottom, 16px); z-index: 2147483647;
+    /* The badge comes first in the DOM, so Tab goes from it into the open panel; the panel is drawn above it. */
+    display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px;
     font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text);
   }
   [data-tone="green"] { --tone: var(--green); --tone-bg: var(--green-bg); }
@@ -17,6 +18,10 @@ const STYLE = `
   [data-tone="grey"] { --tone: var(--grey); --tone-bg: var(--grey-bg); }
   button, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
   ::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
 
   .badge {
@@ -40,8 +45,9 @@ const STYLE = `
   .panel[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .badge, .panel, .chevron { transition: none; } }
 
-  header { display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px 12px 16px; }
-  header + section { border-top: 1px solid var(--line); }
+  .head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px 12px 16px; }
+  .head + section { border-top: 1px solid var(--line); }
+  h2:focus { outline: none; }
   .title { flex: 1; min-width: 0; }
   h2 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
   h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -84,7 +90,7 @@ const STYLE = `
 
   form { display: flex; gap: 8px; margin-top: 10px; }
   input {
-    flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;
+    flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--field); border-radius: 6px;
     background: var(--surface); font-variant-numeric: tabular-nums; caret-color: var(--accent);
   }
   input::placeholder { color: var(--muted); }
@@ -108,29 +114,25 @@ const STYLE = `
   .more .thresholds { margin: 0 8px; width: calc(100% - 16px); }
   .basis { margin-top: 4px; }
   .thresholds { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
-  .thresholds td { padding: 3px 0; vertical-align: baseline; }
-  .thresholds td + td { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .thresholds th, .thresholds td { padding: 3px 0; vertical-align: baseline; text-align: left; font-weight: 400; }
+  .thresholds td { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .thresholds .met { color: var(--green); font-weight: 600; }
   .thresholds .short { color: var(--muted); }
   .breakdown-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .breakdown-head h3 { margin: 0; }
   .category { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; }
   select {
-    height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px;
+    height: 32px; padding: 0 8px; border: 1px solid var(--field); border-radius: 6px;
     background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
   }
   select:focus-visible { outline-offset: 0; border-color: var(--ring); }
   .save { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .save .primary:disabled { opacity: .6; cursor: default; filter: none; }
+  .save .primary[aria-disabled="true"] { opacity: .6; cursor: default; filter: none; }
   .saved-mark { color: var(--green); font-weight: 600; }
   .save .link, .save .primary { flex: none; white-space: nowrap; }
   .suggestion-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 10px; }
   .suggestion-row .link { flex: none; white-space: nowrap; }
-  .suggestion p + p { margin-top: 2px; }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
-    clip-path: inset(50%); white-space: nowrap; border: 0;
-  }
+  .suggestion-row p { margin: 0; }
 `;
 
 const CHEVRON_ICON = `<svg class="chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -171,22 +173,44 @@ export interface BadgeActions {
   onOpenSaved(): void;
 }
 
-export function mountBadge(actions: BadgeActions, doc: Document = document): BadgeHandle {
+export interface BadgeOptions {
+  /** Distance from the bottom of the window, to stay clear of a site's own bottom bar. */
+  bottomPx?: number;
+}
+
+/** Marks a control so focus can return to its replacement after a re-render. */
+const FOCUS_KEY = 'focusKey';
+function focusKey<T extends HTMLElement>(node: T, key: string): T {
+  node.dataset[FOCUS_KEY] = key;
+  return node;
+}
+
+export function mountBadge(actions: BadgeActions, doc: Document = document, options: BadgeOptions = {}): BadgeHandle {
   const host = doc.createElement('visa-planner-badge');
   const root = host.attachShadow({ mode: 'open' });
   const style = doc.createElement('style');
   style.textContent = STYLE;
   const wrap = el('div', null, 'wrap');
   wrap.dataset.theme = 'system';
+  if (options.bottomPx !== undefined) wrap.style.setProperty('--bottom', `${options.bottomPx}px`);
   const panel = el('div', null, 'panel');
   panel.id = 'panel';
   panel.hidden = true;
   panel.setAttribute('role', 'region');
-  panel.setAttribute('aria-label', 'Visa Planner');
+  panel.setAttribute('aria-labelledby', 'panel-title');
   const button = el('button', null, 'badge');
   button.type = 'button';
   button.setAttribute('aria-controls', 'panel');
   button.setAttribute('aria-expanded', 'false');
+  // Results arrive after the page has loaded; a screen reader hears each one once, politely.
+  const status = el('div', null, 'sr-only');
+  status.setAttribute('role', 'status');
+  let announced = '';
+  const announce = (text: string) => {
+    if (text === announced) return;
+    announced = text;
+    status.textContent = text;
+  };
 
   const toggle = (open: boolean) => {
     panel.hidden = !open;
@@ -200,12 +224,37 @@ export function mountBadge(actions: BadgeActions, doc: Document = document): Bad
     }
   });
 
+  // A control that went away while a check runs (the category picker, say) gets focus back when
+  // the result brings it back, as long as the user has not moved on from the panel title.
+  let parkedKey: string | undefined;
+  /**
+   * Replaces part of the panel without dropping keyboard focus: the control that had focus is
+   * focused again in the new content, or the panel title if that control is gone.
+   */
+  const keepFocus = (container: HTMLElement, render: () => void) => {
+    const active = root.activeElement;
+    const had = active instanceof HTMLElement && container.contains(active) ? active : null;
+    const key = had?.dataset[FOCUS_KEY] ?? (had?.id === 'panel-title' ? parkedKey : undefined);
+    // Sections the user opened stay open.
+    const open = new Set(Array.from(container.querySelectorAll<HTMLDetailsElement>('details[open][data-key]'), (d) => d.dataset.key));
+    render();
+    for (const details of container.querySelectorAll<HTMLDetailsElement>('details[data-key]')) {
+      if (open.has(details.dataset.key)) details.open = true;
+    }
+    if (!had) return;
+    const same = Array.from(container.querySelectorAll<HTMLElement>('[data-focus-key]')).find((node) => key && node.dataset[FOCUS_KEY] === key);
+    parkedKey = same ? undefined : key;
+    (same ?? panel.querySelector<HTMLElement>('#panel-title'))?.focus();
+  };
+
   // The save section outlives panel re-renders, so its state survives a recheck.
   const saveSection = el('section');
   let saveState: SaveState = { kind: 'idle' };
   const setSave = (state: SaveState) => {
     saveState = state;
-    saveSection.replaceChildren(...renderSave(saveState, actions));
+    keepFocus(saveSection, () => saveSection.replaceChildren(...renderSave(saveState, actions)));
+    if (state.kind === 'saved') announce('Job saved');
+    else if (state.kind === 'error') announce(state.message);
   };
   setSave(saveState);
 
@@ -214,30 +263,43 @@ export function mountBadge(actions: BadgeActions, doc: Document = document): Bad
     const dot = el('span', null, 'dot');
     button.replaceChildren(dot, el('span', view.label, 'label'));
     if (view.detail) button.append(el('span', view.detail, 'detail'));
-    panel.replaceChildren(...renderPanel(view, actions, () => {
-      toggle(false);
-      button.focus();
-    }, saveSection));
+    keepFocus(panel, () =>
+      panel.replaceChildren(...renderPanel(view, actions, () => {
+        toggle(false);
+        button.focus();
+      }, saveSection, announce)),
+    );
+    if (view !== LOADING_VIEW) announce(`Visa Planner: ${view.label}${view.detail ? `, ${view.detail}` : ''}`);
   };
 
-  wrap.append(panel, button);
+  wrap.append(button, panel, status);
   root.append(style, wrap);
   doc.body.append(host);
   update(LOADING_VIEW);
   return { host, update, setSave, setTheme: (theme) => (wrap.dataset.theme = theme), remove: () => host.remove() };
 }
 
-function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void, saveSection: HTMLElement): Node[] {
-  const header = el('header');
+function renderPanel(
+  view: BadgeView,
+  actions: BadgeActions,
+  onClose: () => void,
+  saveSection: HTMLElement,
+  announce: (text: string) => void,
+): Node[] {
+  const header = el('div', null, 'head');
   const title = el('div', null, 'title');
   const heading = el('div', null, 'heading');
-  heading.append(el('h2', view.headline));
+  const h2 = el('h2', view.headline);
+  h2.id = 'panel-title';
+  // Focus lands here when the control that had it disappears in a re-render.
+  h2.tabIndex = -1;
+  heading.append(h2);
   // The header stays short: the route and its status. Reasons and the law are in "Routes checked".
   if (view.best) heading.append(el('span', view.best.status, 'chip'));
   title.append(heading);
-  const close = el('button', null, 'close');
+  const close = focusKey(el('button', null, 'close'), 'close');
   close.type = 'button';
-  close.setAttribute('aria-label', 'Close');
+  close.setAttribute('aria-label', 'Close Visa Planner');
   close.innerHTML = CLOSE_ICON; // static markup, no page or API text
   close.addEventListener('click', onClose);
   header.append(title, close);
@@ -246,7 +308,7 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
   if (view.message) nodes.push(section(el('p', view.message)));
   if (view.error) nodes.push(section(el('p', view.error, 'error'), settingsButton('Open settings', actions)));
 
-  if (view.needsSalary) nodes.push(renderSalaryForm(view, actions));
+  if (view.needsSalary) nodes.push(renderSalaryForm(view, actions, announce));
 
   if (view.salary) nodes.push(salarySection(view.salary));
 
@@ -275,7 +337,8 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
     const list = el('ul', null, 'routes');
     for (const route of routes) {
       const details = el('details');
-      const summary = el('summary');
+      details.dataset.key = `route:${route.name}`;
+      const summary = focusKey(el('summary'), `route:${route.name}`);
       const chip = el('span', route.status, 'chip');
       chip.dataset.tone = route.tone;
       summary.innerHTML = CHEVRON_ICON; // static markup, no page or API text
@@ -318,7 +381,9 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
     const row = el('div', null, 'profile');
     const text = el('div');
     text.append(el('h3', 'Checked for your profile'), el('p', view.profile, 'small'));
-    row.append(text, settingsButton('Edit', actions));
+    const edit = settingsButton('Edit', actions);
+    edit.setAttribute('aria-label', 'Edit your profile in Settings');
+    row.append(text, edit);
     nodes.push(section(row));
   }
 
@@ -334,11 +399,14 @@ function salarySection(salary: SalaryView): HTMLElement {
   const table = el('table', null, 'thresholds');
   for (const row of salary.rows) {
     const tr = el('tr');
-    tr.append(el('td', row.label), el('td', row.amount), el('td', row.status, row.met ? 'met' : 'short'));
+    const name = el('th', row.label);
+    name.scope = 'row';
+    tr.append(name, el('td', row.amount), el('td', row.status, row.met ? 'met' : 'short'));
     table.append(tr);
   }
   const more = el('details', null, 'more');
-  const summary = el('summary');
+  more.dataset.key = 'thresholds';
+  const summary = focusKey(el('summary'), 'thresholds');
   summary.innerHTML = CHEVRON_ICON; // static markup, no page or API text
   summary.append(el('span', `Thresholds for your profile (${salary.rows.length})`));
   more.append(summary, table);
@@ -347,7 +415,7 @@ function salarySection(salary: SalaryView): HTMLElement {
 
 function categoryPicker(category: NonNullable<BadgeView['category']>, actions: BadgeActions): HTMLElement {
   const wrap = el('label', null, 'category');
-  const select = el('select');
+  const select = focusKey(el('select'), 'category');
   for (const option of category.options) {
     const node = el('option', option.label);
     node.value = option.value;
@@ -364,7 +432,7 @@ function categoryPicker(category: NonNullable<BadgeView['category']>, actions: B
  * Tab in the empty field fills it in once (the next Tab moves on as usual), and a button accepts
  * it and checks. Nothing is checked until the user submits or presses the button.
  */
-function renderSalaryForm(view: BadgeView, actions: BadgeActions): HTMLElement {
+function renderSalaryForm(view: BadgeView, actions: BadgeActions, announce: (text: string) => void): HTMLElement {
   const suggestion = view.salarySuggestion;
   const form = el('form');
   const input = el('input');
@@ -381,29 +449,25 @@ function renderSalaryForm(view: BadgeView, actions: BadgeActions): HTMLElement {
     const value = Number(input.value);
     if (Number.isFinite(value) && value > 0) actions.onSalary(value);
   });
-  const node = section(el('p', 'Enter the annual gross salary in euros to check the visa routes and net pay.'), form);
+  const node = section(el('p', 'Annual gross salary in euros:'), form);
   if (!suggestion) return node;
 
-  const status = el('p', null, 'sr-only');
-  status.setAttribute('role', 'status');
-  const hint = el('div', null, 'suggestion');
+  // One short line: what the figure is, how to use it, and the source. The full basis is the tooltip.
+  const hint = el('p', `${suggestion.label}. Tab fills it. `, 'muted small');
   hint.id = 'salary-suggestion';
+  hint.title = suggestion.basis;
   input.setAttribute('aria-describedby', hint.id);
-  const headline = el('p');
-  headline.append(`${suggestion.label}: `, el('strong', `${suggestion.amount} a year`));
-  const basis = el('p', `${suggestion.basis} `, 'muted small');
   if (suggestion.source) {
-    const link = el('a', suggestion.source.label);
+    const link = el('a', 'Source');
     link.href = suggestion.source.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    basis.append(link);
+    hint.append(link);
   }
-  hint.append(headline, basis, el('p', 'Press Tab in the empty field to fill it in, then Check.', 'muted small'));
 
   const fill = () => {
     input.value = String(suggestion.annualEur);
-    status.textContent = `Filled in ${suggestion.amount}. Not checked yet.`;
+    announce(`Filled in ${suggestion.amount}. Not checked yet.`);
   };
   let filledByTab = false;
   input.addEventListener('keydown', (event) => {
@@ -413,7 +477,7 @@ function renderSalaryForm(view: BadgeView, actions: BadgeActions): HTMLElement {
     filledByTab = true;
     fill();
   });
-  const use = el('button', `Check with ${suggestion.amount}`, 'link');
+  const use = el('button', `Use ${suggestion.amount}`, 'link');
   use.type = 'button';
   use.addEventListener('click', () => {
     fill();
@@ -421,7 +485,7 @@ function renderSalaryForm(view: BadgeView, actions: BadgeActions): HTMLElement {
   });
   const row = el('div', null, 'suggestion-row');
   row.append(hint, use);
-  node.append(row, status);
+  node.append(row);
   return node;
 }
 
@@ -429,8 +493,12 @@ function renderSave(state: SaveState, actions: BadgeActions): Node[] {
   const row = el('div', null, 'save');
   const text = el('div');
   if (state.kind === 'saved') {
-    text.append(el('p', '✓ Saved', 'saved-mark'), el('p', 'You’ll get a notification if a rule change affects this result.', 'muted small'));
-    const open = el('button', 'Saved jobs', 'link');
+    const mark = el('p', null, 'saved-mark');
+    const tick = el('span', '✓ ');
+    tick.setAttribute('aria-hidden', 'true');
+    mark.append(tick, 'Saved');
+    text.append(mark, el('p', 'You’ll get a notification if a rule change affects this result.', 'muted small'));
+    const open = focusKey(el('button', 'Saved jobs', 'link'), 'save');
     open.type = 'button';
     open.addEventListener('click', () => actions.onOpenSaved());
     row.append(text, open);
@@ -440,16 +508,17 @@ function renderSave(state: SaveState, actions: BadgeActions): Node[] {
     el('h3', 'Track this job'),
     el('p', state.kind === 'error' ? state.message : 'Save it to hear when a rule change affects this result.', state.kind === 'error' ? 'small error' : 'small'),
   );
-  const save = el('button', state.kind === 'saving' ? 'Saving…' : state.kind === 'error' ? 'Try again' : 'Save job', 'primary');
+  const save = focusKey(el('button', state.kind === 'saving' ? 'Saving…' : state.kind === 'error' ? 'Try again' : 'Save job', 'primary'), 'save');
   save.type = 'button';
-  save.disabled = state.kind === 'saving';
-  save.addEventListener('click', () => actions.onSave());
+  // aria-disabled rather than disabled: a disabled button drops keyboard focus while it saves.
+  if (state.kind === 'saving') save.setAttribute('aria-disabled', 'true');
+  save.addEventListener('click', () => state.kind !== 'saving' && actions.onSave());
   row.append(text, save);
   return [row];
 }
 
 function settingsButton(text: string, actions: BadgeActions): HTMLButtonElement {
-  const button = el('button', text, 'link');
+  const button = focusKey(el('button', text, 'link'), `settings:${text}`);
   button.type = 'button';
   button.addEventListener('click', () => actions.onOpenSettings());
   return button;

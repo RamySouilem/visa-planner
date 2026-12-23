@@ -8,12 +8,15 @@ import type { SaveJobResponse } from '../background/index';
 import { mountBadge, type BadgeHandle } from './badge';
 import { onlyInside, settleThenRun } from './schedule';
 import { extractLinkedInJob } from './linkedin';
-import { detectJobSite, PAGE_SELECTORS } from './sites';
+import { detectJobSite, PAGE_SELECTORS, type JobSite } from './sites';
 import { countryName } from '../shared/country';
 import { LOADING_VIEW, outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './view';
 
 /** How long a job page may take to render its details before the badge says it can't read them. */
 const UNREADABLE_AFTER_MS = 8_000;
+
+/** LinkedIn's messaging bar sits along the bottom right of every page, so the badge sits above it. */
+const BOTTOM_PX: Record<JobSite, number> = { linkedin: 64, stepstone: 16 };
 
 let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
@@ -112,7 +115,7 @@ function mount(key: string) {
     onOpenSettings: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-settings' }),
     onSave: () => void save(),
     onOpenSaved: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-saved' }),
-  });
+  }, document, { bottomPx: BOTTOM_PX[detectJobSite(window.location.href) ?? 'stepstone'] });
   badge.setTheme(theme);
 }
 

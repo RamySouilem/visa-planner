@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadProfile } from '../shared/profile';
 import { clientKey, type JobAlert, SavedJobsApi, type SavedJob, type SavedJobsResponse } from '../shared/saved';
 import { bestOf, euro, formatDate, ROUTE_NAMES, STATUS, TRIGGERS } from './format';
@@ -14,6 +14,10 @@ const safeUrl = (url: string) => (url.startsWith('https://') ? url : undefined);
 export function SavedApp() {
   const [api, setApi] = useState<SavedJobsApi | null>(null);
   const [state, setState] = useState<State>({ kind: 'loading' });
+  // What just happened, for screen readers; the focus moves to the page title when the control
+  // that was used disappears (a removed job, the alerts once read).
+  const [notice, setNotice] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     void Promise.all([loadProfile(), clientKey()]).then(([profile, key]) => {
@@ -42,19 +46,25 @@ export function SavedApp() {
     // Tells the service worker to refresh the count on the toolbar icon.
     await chrome.storage.local.set({ alertsReadAt: Date.now() });
     await reload();
+    title.current?.focus();
+    setNotice('All changes marked as read');
   };
 
   const remove = async (job: SavedJob) => {
     if (!api) return;
     await api.remove(job.id);
     await reload();
+    title.current?.focus();
+    setNotice(`Removed ${job.title} from saved jobs`);
   };
 
   return (
     <main>
       <header className="page-header">
         <div>
-          <h1>Saved jobs</h1>
+          <h1 ref={title} tabIndex={-1}>
+            Saved jobs
+          </h1>
           <p className="muted">
             Each job is rechecked when a rule or threshold changes, and you get a notification when its result changes.
             {state.kind === 'ready' && ` Results use the rules in force on ${formatDate(state.data.evaluatedOn)}.`}
@@ -65,10 +75,19 @@ export function SavedApp() {
         </button>
       </header>
 
-      {state.kind === 'loading' && <p className="muted">Loading…</p>}
+      <p className="sr-only" role="status">
+        {notice}
+      </p>
+      {state.kind === 'loading' && (
+        <p className="muted" role="status">
+          Loading…
+        </p>
+      )}
       {state.kind === 'error' && (
         <section className="card">
-          <p className="error">{state.message}</p>
+          <p className="error" role="alert">
+            {state.message}
+          </p>
           <p className="muted small">
             Saved jobs live in the Visa Planner API. Check that it is running, or change its address in Settings.
           </p>
@@ -178,7 +197,9 @@ function JobCard({ job, onRemove }: { job: SavedJob; onRemove: () => void }) {
       )}
 
       <details>
-        <summary>All routes and history</summary>
+        <summary>
+          All routes and history<span className="sr-only"> for {job.title}</span>
+        </summary>
         <ul className="route-list">
           {summary.routes.map((r) => (
             <li key={r.route}>
@@ -191,7 +212,7 @@ function JobCard({ job, onRemove }: { job: SavedJob; onRemove: () => void }) {
         </ul>
         <History job={job} />
         <button type="button" className="link danger" onClick={onRemove}>
-          Remove from saved jobs
+          Remove from saved jobs<span className="sr-only">: {job.title}</span>
         </button>
       </details>
     </li>
