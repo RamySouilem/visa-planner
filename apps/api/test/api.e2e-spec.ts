@@ -104,6 +104,12 @@ describe('API (e2e)', () => {
       );
     });
 
+    it('says how far the salary is from the next threshold', async () => {
+      const res = await post({ annualSalaryEur: 48300, qualification: 'degree', isco08Code: '2411', on: '2026-06-01' }).expect(200);
+      expect(res.body.salary.next).toMatchObject({ code: 'DE_BLUE_CARD_STANDARD', amountCents: 5070000, gapCents: 240000, met: false });
+      expect(res.body.salary.milestones.map((m: { code: string }) => m.code)).toEqual(['DE_BESCHV_6_EXPERIENCE', 'DE_BLUE_CARD_STANDARD']);
+    });
+
     it('returns 422 when no sourced thresholds exist for the date', async () => {
       await post({ annualSalaryEur: 65000, qualification: 'degree', on: '2025-06-01' }).expect(422);
     });

@@ -34,3 +34,13 @@ export function guessIsco(jobTitle: string): IscoGuess | null {
   }
   return null;
 }
+
+/** The categories the user can pick from when the title was misread, one per ISCO code. */
+export const ISCO_OPTIONS: IscoGuess[] = RULES.filter((rule, i) => RULES.findIndex((r) => r.code === rule.code) === i).map(
+  ({ code, label }) => ({ code, label }),
+);
+
+/** The category for a code from ISCO_OPTIONS, or null for anything else. */
+export function iscoOption(code: string): IscoGuess | null {
+  return ISCO_OPTIONS.find((option) => option.code === code) ?? null;
+}

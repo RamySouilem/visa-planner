@@ -1,4 +1,7 @@
-import type { CheckResponse, Profile, RouteStatus } from '../shared/types';
+import type { BarPart, ScaleMark } from '../shared/charts';
+import { ISCO_OPTIONS } from '../shared/isco';
+import { plainCitation, plainReason } from '../shared/law';
+import type { CheckResponse, CheckResult, Profile, RouteStatus } from '../shared/types';
 
 export type BadgeTone = 'green' | 'amber' | 'red' | 'grey';
 
@@ -26,11 +29,26 @@ export interface BadgeView {
   notes: string[];
   sources: { label: string; url: string }[];
   needsSalary: boolean;
+  /** The salary against the thresholds that apply, with the gap to the next one. */
+  salary: SalaryView | null;
+  /** Where the monthly gross pay goes: tax, social insurance, rent and what is left. */
+  breakdown: { label: string; total: string; parts: BarPart[]; note: string | null } | null;
+  /** The job category used, which the user can correct. */
+  category: { selected: string; corrected: boolean; options: { value: string; label: string }[] } | null;
   /** The result can be saved: the ad has a salary and the routes were checked. */
   saveable: boolean;
   /** What the check assumed about the user, e.g. "University degree, 3 years of work, age 30". */
   profile: string | null;
   disclaimer: string | null;
+}
+
+export interface SalaryView {
+  /** e.g. "€2,400 a year short of the standard Blue Card threshold". */
+  summary: string;
+  tone: BadgeTone;
+  salaryEur: number;
+  marks: ScaleMark[];
+  rows: { label: string; amount: string; status: string; met: boolean }[];
 }
 
 const ROUTE_NAMES: Record<string, string> = {
@@ -74,12 +92,72 @@ const EMPTY: BadgeView = {
   notes: [],
   sources: [],
   needsSalary: false,
+  salary: null,
+  breakdown: null,
+  category: null,
   saveable: false,
   profile: null,
   disclaimer: null,
 };
 
 export const LOADING_VIEW: BadgeView = { ...EMPTY, label: 'Checking this job…', headline: 'Checking this job…' };
+
+// How the gap sentence names each threshold.
+const THRESHOLD_NAMES: Record<string, string> = {
+  DE_BLUE_CARD_STANDARD: 'the Blue Card',
+  DE_BLUE_CARD_REDUCED: 'the reduced Blue Card',
+  DE_BESCHV_6_EXPERIENCE: 'the practical experience route',
+  DE_AGE_45_MINIMUM: 'the age-45 minimum',
+};
+
+const eurosFromCents = (cents: number) => euro.format(Math.round(cents / 100));
+
+function salaryView(result: CheckResult): SalaryView | null {
+  const position = result.eligibility?.salary;
+  if (!position || position.milestones.length === 0) return null;
+  const next = position.next;
+  const metCount = position.milestones.filter((m) => m.met).length;
+  const summary = next
+    ? `${eurosFromCents(next.gapCents)} short of ${THRESHOLD_NAMES[next.code] ?? next.label}`
+    : 'Above every salary threshold for you';
+  return {
+    summary,
+    // Green when everything is met, amber when at least one is, red when none is.
+    tone: next === null ? 'green' : metCount > 0 ? 'amber' : 'red',
+    salaryEur: position.annualSalaryCents / 100,
+    marks: position.milestones.map((m) => ({ label: m.label, amountEur: m.amountCents / 100, met: m.met })),
+    rows: position.milestones.map((m) => ({
+      label: m.label,
+      amount: eurosFromCents(m.amountCents),
+      status: m.met ? 'Met' : `${eurosFromCents(m.gapCents)} short`,
+      met: m.met,
+    })),
+  };
+}
+
+function breakdownView(result: CheckResult, rentEur: number | null): BadgeView['breakdown'] {
+  const pay = result.netPay;
+  if (!pay?.tax || !pay.contributions || pay.annualGrossCents === undefined) return null;
+  const month = (cents: number) => cents / 12 / 100;
+  const net = month(pay.annualNetCents);
+  const part = (label: string, value: number): BarPart => ({ label, value, amount: euro.format(Math.round(value)) });
+  const parts = [part('Income tax', month(pay.tax.totalCents)), part('Social insurance', month(pay.contributions.totalCents))];
+  let note: string | null = null;
+  if (rentEur === null) {
+    parts.push(part('Net pay', net));
+  } else {
+    const rent = Math.min(rentEur, net);
+    parts.push(part('Rent (cold)', rent));
+    if (rent < net) parts.push(part('Left after rent', net - rent));
+    else note = 'The average rent here is more than the net pay.';
+  }
+  return {
+    label: 'Where the monthly gross pay goes',
+    total: `${euro.format(Math.round(month(pay.annualGrossCents)))} gross / month`,
+    parts,
+    note,
+  };
+}
 
 export function toBadgeView(result: CheckResponse): BadgeView {
   if (!result.ok) {
@@ -92,8 +170,13 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   }
 
   const notes: string[] = [];
-  if (result.isco) notes.push(`Occupation guessed from the title: ISCO-08 ${result.isco.code}, ${result.isco.label}.`);
-  else notes.push('The job title matched no occupation group, so shortage-occupation rules are skipped.');
+  if (result.iscoSource === 'user') {
+    notes.push(result.isco ? `You set the job category to ISCO-08 ${result.isco.code}, ${result.isco.label}.` : 'You set the job category to none of the listed ones, so shortage-occupation rules are skipped.');
+  } else if (result.isco) {
+    notes.push(`Job category guessed from the title: ISCO-08 ${result.isco.code}, ${result.isco.label}.`);
+  } else {
+    notes.push('The job title matched no job category, so shortage-occupation rules are skipped.');
+  }
   if (result.salaryUsedEur !== null) notes.push(`Checked with ${euro.format(result.salaryUsedEur)} a year, the lower end of the range.`);
 
   const sources = new Map<string, string>();
@@ -101,16 +184,16 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   const sorted = [...(result.eligibility?.routes ?? [])].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   const best = sorted[0]?.status;
   const routes = sorted.map((r): RouteView => {
-    for (const t of r.thresholds) sources.set(t.sourceUrl, t.legalBasis);
+    for (const t of r.thresholds) sources.set(t.sourceUrl, plainCitation(t.legalBasis));
     return {
       name: ROUTE_NAMES[r.route] ?? r.route,
       status: STATUS_LABELS[r.status],
       tone: TONES[r.status],
-      legalBasis: r.legalBasis,
-      reasons: r.reasons.map((reason) => reason.message),
+      legalBasis: plainCitation(r.legalBasis),
+      reasons: r.reasons.map((reason) => plainReason(reason.message)),
     };
   });
-  for (const s of result.netPay?.sources ?? []) sources.set(s.sourceUrl, s.legalBasis);
+  for (const s of result.netPay?.sources ?? []) sources.set(s.sourceUrl, plainCitation(s.legalBasis));
   if (result.rent) sources.set(result.rent.source.url, result.rent.source.title);
 
   const figures: BadgeView['figures'] = [];
@@ -138,6 +221,17 @@ export function toBadgeView(result: CheckResponse): BadgeView {
   const view: BadgeView = {
     ...EMPTY,
     figures,
+    salary: salaryView(result),
+    breakdown: breakdownView(result, flat ? Number(flat.monthlyColdRentEur) : null),
+    category: {
+      selected: result.isco?.code ?? '',
+      corrected: result.iscoSource === 'user',
+      options: [
+        // A code the list does not offer (from an older guess) is still shown as the current one.
+        ...(result.isco && !ISCO_OPTIONS.some((o) => o.code === result.isco?.code) ? [result.isco] : []),
+        ...ISCO_OPTIONS,
+      ].map((o) => ({ value: o.code, label: `${o.label} (${o.code})` })).concat([{ value: '', label: 'None of these' }]),
+    },
     routes,
     notes,
     sources: Array.from(sources, ([url, label]) => ({ url, label })),

@@ -1,7 +1,8 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { toIsoDate } from '../common/dates.js';
 import { evaluateGermany } from '../rules/evaluate.js';
-import type { RouteResult, ThresholdCode, ThresholdSet } from '../rules/types.js';
+import { salaryPosition, type SalaryPosition } from '../rules/milestones.js';
+import type { EligibilityInput, RouteResult, ThresholdCode, ThresholdSet } from '../rules/types.js';
 import { ThresholdsService } from '../thresholds/thresholds.service.js';
 import type { EligibilityRequestDto } from './eligibility.dto.js';
 
@@ -16,6 +17,8 @@ export interface EligibilityResponse {
   country: 'DE';
   evaluatedOn: string;
   routes: RouteResult[];
+  /** Where the salary sits against the thresholds that apply, and the gap to the next one. */
+  salary: SalaryPosition;
   disclaimer: string;
 }
 
@@ -45,25 +48,24 @@ export class EligibilityService {
       );
     }
 
-    const routes = evaluateGermany(
-      {
-        annualSalaryCents: Math.round(dto.annualSalaryEur * 100),
-        qualification: dto.qualification,
-        isco08Code: dto.isco08Code,
-        degreeWithinLastThreeYears: dto.degreeWithinLastThreeYears,
-        experienceYearsInLastFive: dto.experienceYearsInLastFive,
-        itExperienceYearsInLastSeven: dto.itExperienceYearsInLastSeven,
-        age: dto.age,
-        hasAdequatePensionProvision: dto.hasAdequatePensionProvision,
-        employerHasCollectiveAgreement: dto.employerHasCollectiveAgreement,
-      },
-      set as ThresholdSet,
-    );
+    const input: EligibilityInput = {
+      annualSalaryCents: Math.round(dto.annualSalaryEur * 100),
+      qualification: dto.qualification,
+      isco08Code: dto.isco08Code,
+      degreeWithinLastThreeYears: dto.degreeWithinLastThreeYears,
+      experienceYearsInLastFive: dto.experienceYearsInLastFive,
+      itExperienceYearsInLastSeven: dto.itExperienceYearsInLastSeven,
+      age: dto.age,
+      hasAdequatePensionProvision: dto.hasAdequatePensionProvision,
+      employerHasCollectiveAgreement: dto.employerHasCollectiveAgreement,
+    };
+    const routes = evaluateGermany(input, set as ThresholdSet);
 
     return {
       country: 'DE',
       evaluatedOn: toIsoDate(on),
       routes,
+      salary: salaryPosition(input, set as ThresholdSet),
       disclaimer:
         'An estimate to help you plan, not legal advice. The immigration authority and the Federal Employment Agency decide.',
     };

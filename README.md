@@ -108,7 +108,8 @@ tag `extension-v<version>`; the
    JSON-LD (title, city, salary). Without JSON-LD it falls back to page selectors in
    `src/content/sites.ts`, which need updating when the sites change their markup.
 2. It guesses an ISCO-08 occupation group from the job title (keyword rules in
-   `src/shared/isco.ts`) and uses the lower end of the salary range.
+   `src/shared/isco.ts`) and uses the lower end of the salary range. When the title is misread,
+   you pick the right job category in the panel and the ad is checked again.
 3. The background service worker calls `POST /v1/eligibility`, `POST /v1/net-pay` and
    `GET /v1/rent` with your profile from the popup (stored in `chrome.storage.sync`).
    Answers are cached in the service worker for 10 minutes, so reopening an ad doesn't call the API
@@ -144,7 +145,7 @@ you save it.
 | `GET /v1/rent?location=München, Bayern` | Average rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
 | `POST`, `GET`, `DELETE /v1/saved-jobs`, `PUT /v1/saved-jobs/profile` | Saved jobs for one browser (`X-Client-Key` header), each with its latest result, check history and official sources under review |
 | `GET /v1/alerts`, `POST /v1/alerts/read` | Alerts raised when a rule change altered a saved job's result |
-| `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used |
+| `POST /v1/eligibility` | Status of each German route (Blue Card, Blue Card for IT without a degree, skilled worker, practical experience) with reasons and the sourced thresholds used, plus how far the salary is from the next threshold that applies |
 
 Every response carries security headers ([helmet](https://helmetjs.github.io/)). `/v1` routes are rate
 limited per client IP to `RATE_LIMIT_PER_MINUTE` requests a minute (120 by default) and answer 429
@@ -187,8 +188,9 @@ Later: more countries, a visa-sponsor signal, document checklists and timelines.
 
 ## Screenshots
 
-The panel leads with the most favourable route and its reasons, then net pay, rent, the other
-routes and the official sources:
+The panel leads with the most favourable route, then net pay, rent, every route checked (with its
+reasons and legal basis folded inside) and the official sources. These screenshots predate the
+salary charts shown further down:
 
 ![Visa Planner badge and panel on a sample job ad](docs/screenshots/extension-badge.png)
 
@@ -200,6 +202,12 @@ in the Light, Dark, Dim and High contrast themes:
 The panel in System (dark here), Light, Dark, Dim and High contrast:
 
 ![The panel in each theme](docs/screenshots/panel-themes.png)
+
+The current panel, in Light, Dark, Dim and High contrast: how far the salary is from the next visa
+threshold, where it sits against each one, and where the monthly gross pay goes (tax, social
+insurance, rent and what's left):
+
+![Salary against the thresholds and the pay breakdown in each theme](docs/screenshots/panel-charts.png)
 
 Saved jobs, with two of them rechecked on the 2027 rules (the worker was run for 1 January 2027
 to show the alerts). Each dot is a job's salary; solid lines are the Blue Card thresholds in force,
