@@ -84,7 +84,7 @@ const STYLE = `
 
   form { display: flex; gap: 8px; margin-top: 10px; }
   input {
-    flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;
+    flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--field); border-radius: 6px;
     background: var(--surface); font-variant-numeric: tabular-nums; caret-color: var(--accent);
   }
   input::placeholder { color: var(--muted); }
@@ -116,7 +116,7 @@ const STYLE = `
   .breakdown-head h3 { margin: 0; }
   .category { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; }
   select {
-    height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px;
+    height: 32px; padding: 0 8px; border: 1px solid var(--field); border-radius: 6px;
     background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
   }
   select:focus-visible { outline-offset: 0; border-color: var(--ring); }
