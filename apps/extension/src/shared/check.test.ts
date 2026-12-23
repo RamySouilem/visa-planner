@@ -30,11 +30,21 @@ describe('runCheck', () => {
     expect(calls.map((c) => c.url)).toContain('http://localhost:3000/v1/rent?location=M%C3%BCnchen');
   });
 
-  it('only fetches rent when the ad has no salary', async () => {
+  it('only fetches rent and a salary suggestion when the ad has no salary', async () => {
     const { fn, calls } = fakeFetch();
     const result = await runCheck({ type: 'visa-planner/check', job: { ...job, salary: null } }, DEFAULT_PROFILE, fn);
-    expect(result).toMatchObject({ ok: true, salaryUsedEur: null, eligibility: null });
-    expect(calls).toHaveLength(1);
+    expect(result).toMatchObject({ ok: true, salaryUsedEur: null, eligibility: null, salarySuggestion: { ok: true } });
+    expect(calls.map((c) => c.url).sort()).toEqual([
+      'http://localhost:3000/v1/pay/typical?location=M%C3%BCnchen&isco08=2512',
+      'http://localhost:3000/v1/rent?location=M%C3%BCnchen',
+    ]);
+  });
+
+  it('still answers when the salary suggestion fails', async () => {
+    const fn = (async (url: string) =>
+      url.includes('/v1/pay/') ? new Response('nope', { status: 404 }) : new Response('{}', { status: 200 })) as unknown as typeof fetch;
+    const result = await runCheck({ type: 'visa-planner/check', job: { ...job, salary: null } }, DEFAULT_PROFILE, fn);
+    expect(result).toMatchObject({ ok: true, salarySuggestion: null });
   });
 
   it('sends a job category picked by the user instead of the guess', async () => {

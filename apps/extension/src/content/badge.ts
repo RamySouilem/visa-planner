@@ -124,6 +124,13 @@ const STYLE = `
   .save .primary:disabled { opacity: .6; cursor: default; filter: none; }
   .saved-mark { color: var(--green); font-weight: 600; }
   .save .link, .save .primary { flex: none; white-space: nowrap; }
+  .suggestion-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .suggestion-row .link { flex: none; white-space: nowrap; }
+  .suggestion p + p { margin-top: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
 `;
 
 const CHEVRON_ICON = `<svg class="chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -239,24 +246,7 @@ function renderPanel(view: BadgeView, actions: BadgeActions, onClose: () => void
   if (view.message) nodes.push(section(el('p', view.message)));
   if (view.error) nodes.push(section(el('p', view.error, 'error'), settingsButton('Open settings', actions)));
 
-  if (view.needsSalary) {
-    const form = el('form');
-    const input = el('input');
-    input.type = 'number';
-    input.min = '1';
-    input.inputMode = 'numeric';
-    input.placeholder = 'e.g. 60000';
-    input.setAttribute('aria-label', 'Annual gross salary in euros');
-    const submit = el('button', 'Check', 'primary');
-    submit.type = 'submit';
-    form.append(input, submit);
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const value = Number(input.value);
-      if (Number.isFinite(value) && value > 0) actions.onSalary(value);
-    });
-    nodes.push(section(el('p', 'Enter the annual gross salary in euros to check the visa routes and net pay.'), form));
-  }
+  if (view.needsSalary) nodes.push(renderSalaryForm(view, actions));
 
   if (view.salary) nodes.push(salarySection(view.salary));
 
@@ -367,6 +357,72 @@ function categoryPicker(category: NonNullable<BadgeView['category']>, actions: B
   select.addEventListener('change', () => actions.onCategory(select.value === '' ? null : select.value));
   wrap.append(el('span', category.corrected ? 'Job category (your choice)' : 'Wrong job category? Pick the right one', 'muted'), select);
   return wrap;
+}
+
+/**
+ * The salary field for an ad without one. With a suggestion, the field shows it as a placeholder;
+ * Tab in the empty field fills it in once (the next Tab moves on as usual), and a button accepts
+ * it and checks. Nothing is checked until the user submits or presses the button.
+ */
+function renderSalaryForm(view: BadgeView, actions: BadgeActions): HTMLElement {
+  const suggestion = view.salarySuggestion;
+  const form = el('form');
+  const input = el('input');
+  input.type = 'number';
+  input.min = '1';
+  input.inputMode = 'numeric';
+  input.placeholder = suggestion ? `${suggestion.amount} typical` : 'e.g. 60000';
+  input.setAttribute('aria-label', 'Annual gross salary in euros');
+  const submit = el('button', 'Check', 'primary');
+  submit.type = 'submit';
+  form.append(input, submit);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = Number(input.value);
+    if (Number.isFinite(value) && value > 0) actions.onSalary(value);
+  });
+  const node = section(el('p', 'Enter the annual gross salary in euros to check the visa routes and net pay.'), form);
+  if (!suggestion) return node;
+
+  const status = el('p', null, 'sr-only');
+  status.setAttribute('role', 'status');
+  const hint = el('div', null, 'suggestion');
+  hint.id = 'salary-suggestion';
+  input.setAttribute('aria-describedby', hint.id);
+  const headline = el('p');
+  headline.append(`${suggestion.label}: `, el('strong', `${suggestion.amount} a year`));
+  const basis = el('p', `${suggestion.basis} `, 'muted small');
+  if (suggestion.source) {
+    const link = el('a', suggestion.source.label);
+    link.href = suggestion.source.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    basis.append(link);
+  }
+  hint.append(headline, basis, el('p', 'Press Tab in the empty field to fill it in, then Check.', 'muted small'));
+
+  const fill = () => {
+    input.value = String(suggestion.annualEur);
+    status.textContent = `Filled in ${suggestion.amount}. Not checked yet.`;
+  };
+  let filledByTab = false;
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (filledByTab || input.value !== '') return;
+    event.preventDefault();
+    filledByTab = true;
+    fill();
+  });
+  const use = el('button', `Check with ${suggestion.amount}`, 'link');
+  use.type = 'button';
+  use.addEventListener('click', () => {
+    fill();
+    actions.onSalary(suggestion.annualEur);
+  });
+  const row = el('div', null, 'suggestion-row');
+  row.append(hint, use);
+  node.append(row, status);
+  return node;
 }
 
 function renderSave(state: SaveState, actions: BadgeActions): Node[] {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mountBadge } from './badge';
 import { outsideGermanyView, toBadgeView, UNREADABLE_VIEW } from './view';
-import { DEFAULT_PROFILE, type CheckResult, type RouteResult } from '../shared/types';
+import { DEFAULT_PROFILE, type CheckResult, type RouteResult, type TypicalPayResponse } from '../shared/types';
 
 const result: CheckResult = {
   ok: true,
@@ -74,6 +74,20 @@ const short: CheckResult = {
     tax: { incomeTaxCents: 800_000, solidaritySurchargeCents: 30_000, totalCents: 830_000 },
   },
 };
+const suggestion: TypicalPayResponse = {
+  region: { slug: 'munich', nameEn: 'Munich', kind: 'CITY' },
+  occupation: { kldb: '43', label: 'IT occupations' },
+  method: 'SCALED_OCCUPATION',
+  estimate: true,
+  monthlyMedianEur: '8119.14',
+  annualEur: 97_400,
+  basis: 'Estimate: the German median for IT occupations, adjusted to the overall pay level in Munich (our calculation).',
+  referenceDate: '2025-12-31',
+  validFrom: '2026-10-01',
+  source: { url: 'https://statistik.arbeitsagentur.de/report.pdf', title: 'Entgeltstatistik 2025' },
+  assumptions: [],
+};
+const noSalary: CheckResult = { ...result, salaryUsedEur: null, eligibility: null, netPay: null, salarySuggestion: suggestion };
 
 describe('toBadgeView', () => {
   it('summarises the best route, net pay and rent', () => {
@@ -164,6 +178,21 @@ describe('toBadgeView', () => {
   it('asks for a salary when the ad has none', () => {
     const view = toBadgeView({ ...result, salaryUsedEur: null, eligibility: null, netPay: null });
     expect(view).toMatchObject({ tone: 'grey', label: 'Add a salary to check', needsSalary: true, best: null });
+  });
+
+  it('offers typical pay for the region as a labelled suggestion', () => {
+    const view = toBadgeView(noSalary);
+    expect(view.salarySuggestion).toMatchObject({
+      annualEur: 97_400,
+      amount: '€97,400',
+      label: 'Estimated typical pay for IT occupations in Munich',
+      source: { url: 'https://statistik.arbeitsagentur.de/report.pdf' },
+    });
+    expect(view.salarySuggestion?.basis).toMatch(/our calculation\)\. Median gross pay of full-time employees, 2025, times 12\.$/);
+    expect(toBadgeView({ ...noSalary, salarySuggestion: { ...suggestion, occupation: null, estimate: false, region: { slug: 'germany', nameEn: 'Germany', kind: 'COUNTRY' } } }).salarySuggestion?.label).toBe(
+      'Typical pay for all full-time jobs in Germany',
+    );
+    expect(toBadgeView(result).salarySuggestion).toBeNull();
   });
 
   it('shows API errors', () => {
@@ -275,6 +304,67 @@ describe('mountBadge', () => {
     select.dispatchEvent(new Event('change'));
     expect(picked).toEqual(['2513', null]);
     badge.remove();
+  });
+
+  describe('salary suggestion', () => {
+    const mount = (onSalary: (value: number) => void = () => {}) => {
+      const badge = mountBadge({ ...noop, onSalary });
+      badge.update(toBadgeView(noSalary));
+      const root = badge.host.shadowRoot!;
+      return { badge, root, input: root.querySelector('input') as HTMLInputElement };
+    };
+    const tab = (input: HTMLInputElement, init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...init });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('shows the typical pay with its source, linked to the field', () => {
+      const { badge, root, input } = mount();
+      expect(input.placeholder).toBe('€97,400 typical');
+      const hint = root.getElementById(input.getAttribute('aria-describedby')!)!;
+      expect(hint.textContent).toContain('Estimated typical pay for IT occupations in Munich: €97,400 a year');
+      expect(hint.querySelector('a')!.getAttribute('href')).toBe('https://statistik.arbeitsagentur.de/report.pdf');
+      badge.remove();
+    });
+
+    it('fills an empty field on the first Tab only, without checking', () => {
+      let checked = 0;
+      const { badge, root, input } = mount(() => checked++);
+      expect(tab(input)).toBe(true);
+      expect(input.value).toBe('97400');
+      expect(root.querySelector('[role="status"]')!.textContent).toBe('Filled in €97,400. Not checked yet.');
+      expect(tab(input)).toBe(false); // the next Tab leaves the field
+      expect(checked).toBe(0);
+      badge.remove();
+    });
+
+    it('leaves Tab alone when the field has a value or with Shift', () => {
+      const { badge, input } = mount();
+      expect(tab(input, { shiftKey: true })).toBe(false);
+      input.value = '60000';
+      expect(tab(input)).toBe(false);
+      expect(input.value).toBe('60000');
+      badge.remove();
+    });
+
+    it('checks with the suggestion from its button', () => {
+      let checked = 0;
+      const { badge, root, input } = mount((value) => (checked = value));
+      (Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Check with €97,400') as HTMLButtonElement).click();
+      expect(checked).toBe(97_400);
+      expect(input.value).toBe('97400');
+      badge.remove();
+    });
+
+    it('keeps the plain field without a suggestion', () => {
+      const badge = mountBadge(noop);
+      badge.update(toBadgeView({ ...noSalary, salarySuggestion: null }));
+      const input = badge.host.shadowRoot!.querySelector('input') as HTMLInputElement;
+      expect(input.placeholder).toBe('e.g. 60000');
+      expect(tab(input)).toBe(false);
+      badge.remove();
+    });
   });
 
   it('saves the job and keeps the saved state across a recheck', () => {

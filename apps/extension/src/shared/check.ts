@@ -1,6 +1,6 @@
 import { ResponseCache } from './cache';
 import { guessIsco, iscoOption } from './isco';
-import type { CheckRequest, CheckResponse, EligibilityResponse, NetPayResponse, Profile, RentResponse } from './types';
+import type { CheckRequest, CheckResponse, EligibilityResponse, NetPayResponse, Profile, RentResponse, TypicalPayResponse } from './types';
 
 type Fetch = typeof fetch;
 
@@ -53,7 +53,15 @@ export async function runCheck(
       : Promise.resolve(null);
 
     if (salary === null) {
-      return { ok: true, profile, isco, iscoSource, salaryUsedEur: null, eligibility: null, netPay: null, rent: await rentPromise };
+      // A suggestion the user can accept; a failure here only means no suggestion.
+      const query = new URLSearchParams();
+      if (request.job.location) query.set('location', request.job.location);
+      if (isco) query.set('isco08', isco.code);
+      const [rent, salarySuggestion] = await Promise.all([
+        rentPromise,
+        json<TypicalPayResponse>(fetchFn, cache, `${base}/v1/pay/typical?${query}`).catch(() => null),
+      ]);
+      return { ok: true, profile, isco, iscoSource, salaryUsedEur: null, eligibility: null, netPay: null, rent, salarySuggestion };
     }
 
     const annualSalaryEur = Math.round(salary * 100) / 100;
