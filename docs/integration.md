@@ -1,7 +1,7 @@
 # Using the Visa Planner API from another app
 
 This guide is for any app that wants the Visa Planner backend's answers: German visa routes,
-net pay and rent, each with its official source. The API is plain JSON over HTTP, so any
+net pay, rent and typical pay, each with its source. The API is plain JSON over HTTP, so any
 language works. The last section is a short brief you can paste into the other app's
 repository or give to its coding assistant.
 
@@ -73,8 +73,9 @@ That isn't built. Changing it would also change the security model, so it needs 
   €3,340.88), while `/v1/thresholds` and `/v1/rent` give **decimal strings in euros** (`"50700.00"`).
 - **Dates.** `YYYY-MM-DD`, in UTC. `on` is optional and defaults to today. It picks the
   thresholds and rates in force on that date.
-- **Sources.** Every answer carries the legal basis and an official source URL for each number it
-  used. Show them, or at least link to them, next to the result.
+- **Sources.** Every answer carries a source URL for each number it used, and the legal basis
+  where there is one. Rules and thresholds come from official sources; most city rents come from
+  GREIX, a research institute's index. Show them, or at least link to them, next to the result.
 - **Disclaimer.** `/v1/eligibility` and `/v1/net-pay` return a `disclaimer` string. Show it
   wherever you show the result.
 
@@ -241,10 +242,15 @@ estimate. From 1 January 2027 this is the default answer when you leave out `on`
 
 ### `GET /v1/rent?location=…`
 
-Average net cold rent per m² for a German city, with 1-room (40 m²) and 2-room (60 m²) estimates.
+Net cold rent per m² for a German city, with 1-room (40 m²) and 2-room (60 m²) estimates.
 `location` is free text up to 200 characters. A job ad's location string works
 (`München, Bayern, Deutschland`). An unknown place falls back to the national average with
 `matched: false`.
+
+`measure` says what the figure is. `ASKING` is the advertised rent for new lettings (GREIX index,
+Kiel Institute for the World Economy), which is what someone moving there pays. `EXISTING` is the
+average of all current tenancies (Zensus 2022), used only where no asking rent is loaded; it is
+lower than what new tenants pay.
 
 ```bash
 curl -s -G localhost:3000/v1/rent --data-urlencode 'location=Berlin'
@@ -255,14 +261,15 @@ curl -s -G localhost:3000/v1/rent --data-urlencode 'location=Berlin'
   "query": "Berlin",
   "matched": true,
   "region": { "slug": "berlin", "name": "Berlin", "nameEn": "Berlin", "kind": "CITY" },
-  "eurPerM2": "7.67",
+  "eurPerM2": "15.80",
+  "measure": "ASKING",
   "estimates": [
-    { "rooms": 1, "sizeM2": 40, "monthlyColdRentEur": "306.80" },
-    { "rooms": 2, "sizeM2": 60, "monthlyColdRentEur": "460.20" }
+    { "rooms": 1, "sizeM2": 40, "monthlyColdRentEur": "632.00" },
+    { "rooms": 2, "sizeM2": 60, "monthlyColdRentEur": "948.00" }
   ],
-  "referenceDate": "2022-05-15",
-  "note": "Average net cold rent of existing tenancies on census day; new contracts are usually higher",
-  "source": { "key": "de-destatis-census-2022-rents", "url": "https://www.destatis.de/...", "title": "Zensus 2022: ...", "publisher": "Federal Statistical Office (Destatis)" },
+  "referenceDate": "2026-09-30",
+  "note": "Average asking net cold rent of advertised flats in 2026 Q3, quality-adjusted (hedonic). Source: Kiel Institut für Weltwirtschaft auf Basis der VALUE Marktdatenbank",
+  "source": { "key": "de-greix-rents-2026q3", "url": "https://www.kielinstitut.de/...", "title": "GREIX Mietpreisindex: Ergebnisse für 2026 Q3 (15 October 2026)", "publisher": "Kiel Institute for the World Economy (IfW Kiel), a research institute; data: VALUE Marktdatenbank" },
   "assumptions": [
     "Flat sizes of 40 m² (1 room) and 60 m² (2 rooms) are our assumption",
     "Net cold rent only: heating, water and other service charges come on top"
@@ -270,7 +277,46 @@ curl -s -G localhost:3000/v1/rent --data-urlencode 'location=Berlin'
 }
 ```
 
-Show `note` and `assumptions`: census rents are lower than what new tenants pay.
+Show `note`, `assumptions` and the source. GREIX asks every reuse to name it, and `note` does.
+
+### `GET /v1/pay/typical?location=…&isco08=…`
+
+Typical annual gross pay for a job, for ads that list no salary: the median of full-time
+employees by occupation group and region, from the Federal Employment Agency's pay statistics.
+Both parameters are optional. `location` is free text like `/v1/rent`; `isco08` is a 4-digit
+ISCO-08 code. It is a suggestion only: pass the salary the user accepts to `/v1/eligibility`.
+
+`method` says how specific the figure is: `REGION_OCCUPATION` (that occupation in that region),
+`NATIONAL_OCCUPATION` (that occupation in Germany), `SCALED_OCCUPATION` (the national occupation
+median scaled to the region's pay level, our calculation, with `estimate: true`) or `REGION_ALL`
+(all jobs in the region). `basis` says the same in one sentence.
+
+```bash
+curl -s -G localhost:3000/v1/pay/typical --data-urlencode 'location=München' --data-urlencode 'isco08=2512'
+```
+
+```json
+{
+  "query": { "location": "München", "isco08": "2512" },
+  "region": { "slug": "munich", "nameEn": "Munich", "kind": "CITY" },
+  "occupation": { "kldb": "43", "label": "IT occupations" },
+  "method": "SCALED_OCCUPATION",
+  "estimate": true,
+  "monthlyMedianEur": "8119.14",
+  "annualEur": 97400,
+  "basis": "Estimate: the German median for IT occupations, adjusted to the overall pay level in Munich (our calculation).",
+  "referenceDate": "2025-12-31",
+  "validFrom": "2026-10-01",
+  "source": { "key": "de-ba-entgeltstatistik-2025", "url": "https://statistik.arbeitsagentur.de/...", "title": "Blickpunkt Arbeitsmarkt: Analyse zur Entgeltstatistik 2025 (October 2026), figures 6, 12 and 13", "publisher": "Federal Employment Agency, Statistics (Statistik der Bundesagentur für Arbeit)" },
+  "assumptions": [
+    "Median gross pay of full-time employees, including one-off payments; half earn more, half less",
+    "Annual figure is the monthly median times 12, rounded to 100 euros",
+    "A suggestion only: the visa check uses the salary you accept or type"
+  ]
+}
+```
+
+`annualEur` is a whole number of euros. Label it as typical pay, not as the job's salary.
 
 ### `GET /v1/thresholds?country=&code=&on=`
 
@@ -298,7 +344,7 @@ alpha-2 (`DE`) and `code` is, for example, `DE_BLUE_CARD_STANDARD`, `DE_BLUE_CAR
 
 ### `GET /v1/sources`
 
-Every official source the API cites: `[{ "key", "url", "publisher", "title", "kind", "language" }]`,
+Every source the API cites: `[{ "key", "url", "publisher", "title", "kind", "language" }]`,
 where `kind` is `LAW`, `NOTICE`, `GUIDANCE` or `STATISTIC`.
 
 ### Saved jobs and alerts
@@ -338,9 +384,9 @@ Errors use the NestJS shape: `{ "statusCode": 400, "error": "Bad Request", "mess
 
 | Status | When | What to do |
 | --- | --- | --- |
-| 400 | Invalid or unknown field, bad date format, missing `location` | Fix the request. Show `message` in development, not to end users |
+| 400 | Invalid or unknown field, bad date format, missing `location`, `isco08` not 4 digits | Fix the request. Show `message` in development, not to end users |
 | 401 | Saved-jobs or alerts route without a valid `X-Client-Key` | Send the client's key |
-| 404 | `/v1/rent` with no rent data loaded | Run the seed |
+| 404 | `/v1/rent` or `/v1/pay/typical` with no data loaded | Run the seed |
 | 422 | No sourced values in force on `on` (eligibility before 2026), or net pay outside 2026–2027 | Use another date, or show "not available for that date" |
 | 429 | More than `RATE_LIMIT_PER_MINUTE` `/v1` requests a minute from one IP (120 by default) | Wait `Retry-After` seconds (60). Cache answers |
 | 503 | `/health/ready` when PostgreSQL is down | Show "API unavailable" |
@@ -348,7 +394,7 @@ Errors use the NestJS shape: `{ "statusCode": 400, "error": "Bad Request", "mess
 Every `/v1` answer has `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers.
 The limit counts per client IP. If your backend calls the API for all your users, they share
 one budget. Answers only change when the date or the seeded data changes, so cache them for
-minutes (the extension caches for 10). Rent depends only on `location`, so cache it by that.
+minutes (the extension caches for 10). Rent depends only on `location`, and typical pay on `location` and `isco08`, so cache them by those.
 For heavy local use, raise `RATE_LIMIT_PER_MINUTE` in the API's `.env`.
 
 ## 6. A minimal TypeScript client
@@ -419,6 +465,10 @@ export const visaPlanner = {
   netPay: (body: { annualSalaryEur: number; age?: number; hasChildren?: boolean }) =>
     call<NetPayResponse>('/v1/net-pay', { method: 'POST', body: JSON.stringify(body) }),
   rent: (location: string) => call<unknown>(`/v1/rent?location=${encodeURIComponent(location)}`),
+  typicalPay: (location: string, isco08?: string) =>
+    call<{ annualEur: number; method: string; estimate: boolean; basis: string; source: { url: string } }>(
+      `/v1/pay/typical?${new URLSearchParams({ location, ...(isco08 ? { isco08 } : {}) })}`,
+    ),
   ready: () => call<{ status: 'ok'; database: 'ok' }>('/health/ready'),
 };
 ```
@@ -432,11 +482,12 @@ Format cents with `new Intl.NumberFormat('en-DE', { style: 'currency', currency:
 > https://github.com/RamySouilem/visa-planner/blob/main/docs/integration.md.
 >
 > - Endpoints: `POST /v1/eligibility`, `POST /v1/net-pay`, `GET /v1/rent?location=`,
->   `GET /v1/thresholds`, `GET /v1/sources`, and `GET /health/ready` for availability.
+>   `GET /v1/pay/typical?location=&isco08=`, `GET /v1/thresholds`, `GET /v1/sources`, and `GET /health/ready` for availability.
 > - The API has no CORS headers. Never call it from browser code on another origin: call it from
 >   our backend, or through a dev-server proxy in development.
 > - Send only the documented fields (unknown fields give 400). Amounts in requests are euros,
->   eligibility and net-pay answers are integer cents, and rent and thresholds are decimal strings.
+>   eligibility and net-pay answers are integer cents, rent and thresholds are decimal strings, and
+>   typical pay is whole euros (`annualEur`).
 > - Always show the `disclaimer` and link the `sourceUrl`s next to results. When net pay has
 >   `provisional: true`, show `provisionalNote` and label the figure as an estimate.
 > - Handle 400, 422, 429 (honour `Retry-After`) and network errors with a clear "Visa Planner

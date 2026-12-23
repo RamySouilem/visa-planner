@@ -75,7 +75,7 @@ Say it in as few words as possible, and use an icon where one is clear on its ow
 - Keep a word next to an icon wherever the icon alone could be read two ways (Save, Saved jobs).
   An icon-only control has an `aria-label` that names what it does ("Edit your profile in
   Settings"), and every icon is `aria-hidden`.
-- Never cut the official sources, the "estimate" labels or the disclaimer. Shorten their wording
+- Never cut the sources, the "estimate" labels or the disclaimer. Shorten their wording
   instead.
 
 ### Icons
