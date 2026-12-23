@@ -2,6 +2,7 @@ import { extractJob, type JobInfo } from '../shared/job';
 import { loadProfile } from '../shared/profile';
 import type { Theme } from '../shared/theme';
 import { saveInput } from '../shared/saved';
+import { loadJobOverrides, saveJobOverrides, type JobOverrides as Overrides } from '../shared/overrides';
 import type { CheckRequest, CheckResponse, CheckResult } from '../shared/types';
 import type { SaveJobResponse } from '../background/index';
 import { mountBadge, type BadgeHandle } from './badge';
@@ -16,11 +17,6 @@ const UNREADABLE_AFTER_MS = 8_000;
 
 let badge: BadgeHandle | null = null;
 let lastKey: string | null = null;
-interface Overrides {
-  salaryOverrideEur?: number;
-  /** Job category picked by the user; null for "none of these", undefined to guess. */
-  iscoOverride?: string | null;
-}
 let current: { job: JobInfo; overrides: Overrides } | null = null;
 let theme: Theme = 'system';
 /** The last successful check of the ad on screen: what Save stores. */
@@ -87,13 +83,32 @@ function forgetCheck() {
   latestCheck++;
 }
 
+/**
+ * Rechecks the ad on screen with a changed salary or category, and remembers the change for this
+ * ad, so it is still there after opening another ad and coming back.
+ */
+function override(change: Overrides) {
+  if (!current) return;
+  const overrides = { ...current.overrides, ...change };
+  void saveJobOverrides(window.location.href, overrides);
+  void check(current.job, overrides);
+}
+
+/** Checks a newly shown ad with what the user entered on it before, if anything. */
+async function checkRemembered(job: JobInfo, key: string) {
+  const overrides = await loadJobOverrides(window.location.href);
+  // Another ad may have opened while storage answered; its own scan checks it.
+  if (key !== lastKey) return;
+  await check(job, overrides);
+}
+
 /** Replaces the badge with a new one for the ad identified by key. */
 function mount(key: string) {
   lastKey = key;
   badge?.remove();
   badge = mountBadge({
-    onSalary: (salary) => current && void check(current.job, { ...current.overrides, salaryOverrideEur: salary }),
-    onCategory: (isco) => current && void check(current.job, { ...current.overrides, iscoOverride: isco }),
+    onSalary: (salary) => override({ salaryOverrideEur: salary }),
+    onCategory: (isco) => override({ iscoOverride: isco }),
     onOpenSettings: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-settings' }),
     onSave: () => void save(),
     onOpenSaved: () => void chrome.runtime.sendMessage({ type: 'visa-planner/open-saved' }),
@@ -151,7 +166,7 @@ function scan() {
   const key = `${url}|${job.title}|${job.location}|${job.salary?.annualMinEur}`;
   if (key === lastKey) return;
   mount(key);
-  void check(job);
+  void checkRemembered(job, key);
 }
 
 // LinkedIn swaps job ads without a page load, so watch the DOM and re-check when the ad changes.
