@@ -15,7 +15,7 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms", "notifications"],
   "host_permissions": ["http://localhost:3000/*"],
   "optional_host_permissions": ["https://*/*"],
   "content_scripts": [

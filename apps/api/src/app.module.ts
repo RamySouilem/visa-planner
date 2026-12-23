@@ -6,6 +6,7 @@ import { HealthModule } from './health/health.module.js';
 import { NetPayModule } from './netpay/net-pay.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RentModule } from './rent/rent.module.js';
+import { SavedJobsModule } from './saved-jobs/saved-jobs.module.js';
 import { SourcesModule } from './sources/sources.module.js';
 import { ThresholdsModule } from './thresholds/thresholds.module.js';
 
@@ -22,6 +23,7 @@ export const RATE_LIMIT_PER_MINUTE = Number(process.env.RATE_LIMIT_PER_MINUTE ??
     EligibilityModule,
     NetPayModule,
     RentModule,
+    SavedJobsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

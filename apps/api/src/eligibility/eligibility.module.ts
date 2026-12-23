@@ -7,5 +7,6 @@ import { EligibilityService } from './eligibility.service.js';
   imports: [ThresholdsModule],
   controllers: [EligibilityController],
   providers: [EligibilityService],
+  exports: [EligibilityService],
 })
 export class EligibilityModule {}

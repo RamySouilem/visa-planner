@@ -181,3 +181,74 @@ model RentStat {
   @@unique([regionId, referenceDate])
   @@map("rent_stats")
 }
+
+enum CheckTrigger {
+  /// The first check, when the job was saved (or saved again with new inputs).
+  SAVED
+  /// The thresholds or rates in force changed: a new row, or a row coming into force on a date.
+  RULES_CHANGED
+  /// The user changed their profile in the extension's Settings.
+  PROFILE_CHANGED
+}
+
+/// A job ad a user saved from the extension. Rechecked whenever the rules in force change.
+model SavedJob {
+  id              String   @id @default(uuid()) @db.Uuid
+  /// SHA-256 of the extension's random client key. The key itself is never stored.
+  clientKeyHash   String   @map("client_key_hash") @db.Char(64)
+  /// Canonical https URL of the ad, one saved job per client and URL.
+  url             String
+  site            String   @db.VarChar(32)
+  title           String
+  location        String?
+  annualSalaryEur Decimal  @map("annual_salary_eur") @db.Decimal(12, 2)
+  isco08Code      String?  @map("isco08_code") @db.VarChar(4)
+  /// The person's background the checks use (qualification, experience, age, children).
+  profile         Json
+  /// Rules version of the latest check; a job whose version is not the current one is rechecked.
+  rulesVersion    String   @map("rules_version") @db.Char(64)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  checks SavedJobCheck[]
+  alerts JobAlert[]
+
+  @@unique([clientKeyHash, url])
+  @@index([rulesVersion])
+  @@map("saved_jobs")
+}
+
+/// One evaluation of a saved job: a compact summary of the routes, net pay and thresholds used.
+model SavedJobCheck {
+  id           String       @id @default(uuid()) @db.Uuid
+  savedJobId   String       @map("saved_job_id") @db.Uuid
+  checkedAt    DateTime     @default(now()) @map("checked_at")
+  /// The date whose rules were applied.
+  evaluatedOn  DateTime     @map("evaluated_on") @db.Date
+  trigger      CheckTrigger
+  rulesVersion String       @map("rules_version") @db.Char(64)
+  summary      Json
+
+  savedJob SavedJob   @relation(fields: [savedJobId], references: [id], onDelete: Cascade)
+  alerts   JobAlert[]
+
+  @@index([savedJobId, checkedAt(sort: Desc)])
+  @@map("saved_job_checks")
+}
+
+/// Raised when a rules change alters a saved job's result. Read by the extension.
+model JobAlert {
+  id         String    @id @default(uuid()) @db.Uuid
+  savedJobId String    @map("saved_job_id") @db.Uuid
+  checkId    String    @map("check_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at")
+  readAt     DateTime? @map("read_at")
+  /// What changed, as a list of { kind, message, before, after }.
+  changes    Json
+
+  savedJob SavedJob      @relation(fields: [savedJobId], references: [id], onDelete: Cascade)
+  check    SavedJobCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+
+  @@index([savedJobId, createdAt(sort: Desc)])
+  @@map("job_alerts")
+}

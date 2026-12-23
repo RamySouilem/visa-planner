@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
-// The popup page and the background service worker (an ES module, so shared chunks are fine).
+// The popup and Saved jobs pages and the background service worker (an ES module, so shared chunks are fine).
 // The content script is built separately by vite.content.config.ts as one classic script,
 // because content scripts cannot import ES module chunks.
 export default defineConfig({
@@ -13,6 +13,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: resolve(import.meta.dirname, 'popup.html'),
+        saved: resolve(import.meta.dirname, 'saved.html'),
         background: resolve(import.meta.dirname, 'src/background/index.ts'),
       },
       output: {
