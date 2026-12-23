@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Visa Planner",
   "description": "Blue Card and work permit eligibility, net pay and rent for German job ads.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",

@@ -13,8 +13,8 @@ the monthly net pay and the local rent. Every rule and threshold links to its of
 Save a job and you get an alert when a rule change alters its result.
 
 **Status:** V1 done for Germany. Latest release:
-[extension 0.3.1](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.3.1);
-`main` has newer changes ([changelog](apps/extension/CHANGELOG.md#unreleased)). Runs locally.
+[extension 0.4.0](https://github.com/RamySouilem/visa-planner/releases/tag/extension-v0.4.0)
+([changelog](apps/extension/CHANGELOG.md)). Runs locally.
 
 ![Demo: the badge and panel on two sample job ads, editing the salary, and the typical-pay suggestion](docs/screenshots/extension-demo.gif)
 
