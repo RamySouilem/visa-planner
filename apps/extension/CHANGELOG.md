@@ -14,9 +14,15 @@ matches the tag's version.
 - A "Germany only for now" badge on ads in other countries, instead of a German result.
 - Settings warns when the browser hasn't given access to LinkedIn, StepStone or the API, and
   offers to allow it.
+- The salary and job category you enter on an ad are remembered for that ad, in the browser only,
+  so they are still there after opening another ad and coming back, or reloading the page.
 
 ### Fixed
 
+- ".NET Developer", "C# Developer" and "C++ Developer" matched no job category, so you had to
+  pick one by hand. The guess now also knows many more developer titles in English and German,
+  such as "Anwendungsentwickler", "Informatiker", "Tech Lead" and "PHP Developer", and leaves
+  titles like "Business Developer" or "Mechanical Engineer" out.
 - "Can't read this job ad" on LinkedIn's new job search. LinkedIn ads are now read by the ad's
   id from the address and the link to the ad, not by class names, so a redesign is less likely to
   break the badge. A location like "Germany (Remote)" counts as Germany, with national average
