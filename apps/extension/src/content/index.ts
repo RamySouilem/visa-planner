@@ -6,6 +6,7 @@ import type { CheckRequest, CheckResponse, CheckResult } from '../shared/types';
 import type { SaveJobResponse } from '../background/index';
 import { mountBadge, type BadgeHandle } from './badge';
 import { onlyInside, settleThenRun } from './schedule';
+import { extractLinkedInJob } from './linkedin';
 import { detectJobSite, PAGE_SELECTORS } from './sites';
 import { countryName } from '../shared/country';
 import { LOADING_VIEW, outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './view';
@@ -122,7 +123,8 @@ function scan() {
     forgetCheck();
     return;
   }
-  const job = extractJob(document, PAGE_SELECTORS[site]);
+  // LinkedIn first by the ad's id, without class names; the class-name selectors are a fallback.
+  const job = (site === 'linkedin' ? extractLinkedInJob(document, url) : null) ?? extractJob(document, PAGE_SELECTORS[site]);
   if (!job) {
     // The job details may not have rendered yet. Give them a few seconds, then say so on the page
     // rather than stay silent: an outdated selector should not look like a broken extension.
