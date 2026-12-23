@@ -165,9 +165,7 @@ Settings in the Light, Dark, Dim and High contrast themes:
 
 ## Roadmap
 
-- [x] V1 for Germany: rules engine, net pay and rent, extension badge, source watcher, saved jobs
-  with alerts through BullMQ, releases on GitHub
-- [ ] More countries, a visa-sponsor signal, document checklists and timelines
+See [docs/roadmap.md](docs/roadmap.md): upkeep, now, next and later.
 
 ## Disclaimer
 
