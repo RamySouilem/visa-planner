@@ -11,6 +11,18 @@ matches the tag's version.
 - Firefox support. The build writes `dist-firefox` beside `dist`, the same code with a manifest
   that runs the background as an event page and has a fixed add-on id. Releases attach it as a
   second zip. See the README for loading it in Firefox.
+- A "Germany only for now" badge on ads in other countries, instead of a German result.
+- Settings warns when the browser hasn't given access to LinkedIn, StepStone or the API, and
+  offers to allow it.
+
+### Fixed
+
+- Firefox: "No answer from http://localhost:3000" while the API was running. Firefox shows a host
+  permission with a port as granted but never matches it, so the API calls failed CORS. The
+  Firefox manifest now asks for `http://localhost/*`.
+- No badge on LinkedIn when you opened Jobs from another LinkedIn page, because LinkedIn changes
+  pages without a reload. Chrome asks no new permission for this.
+- A job page the extension can't read now shows "Can't read this job ad" instead of nothing.
 
 ## 0.3.0
 

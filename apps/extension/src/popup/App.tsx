@@ -15,19 +15,52 @@ async function ping(base: string): Promise<ApiState> {
   }
 }
 
+/**
+ * The sites the extension needs: the default API address and the job sites its content script
+ * runs on. Chrome grants them at install. Firefox can leave them off (or the user can turn them
+ * off), and then the badge never appears, so Settings says so and offers to allow them.
+ */
+function siteOrigins(): string[] {
+  const manifest = chrome.runtime.getManifest();
+  return [...new Set([...(manifest.host_permissions ?? []), ...(manifest.content_scripts ?? []).flatMap((c) => c.matches ?? [])])];
+}
+
+const hasSiteAccess = () => chrome.permissions.contains({ origins: siteOrigins() }).catch(() => true);
+
 const API_TEXT: Record<ApiState, string> = { checking: 'Checking the API…', up: 'API connected', down: 'No answer from the API' };
 
 export function App() {
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const [status, setStatus] = useState<Status>(null);
   const [api, setApi] = useState<ApiState>('checking');
+  const [siteAccess, setSiteAccess] = useState(true);
 
   useEffect(() => {
     void loadProfile().then((p) => {
       setProfile(p);
       void ping(p.apiBaseUrl).then(setApi);
     });
+    const refresh = () => void hasSiteAccess().then(setSiteAccess);
+    refresh();
+    // Access can also change in about:addons or the browser's extensions menu.
+    chrome.permissions.onAdded.addListener(refresh);
+    chrome.permissions.onRemoved.addListener(refresh);
+    return () => {
+      chrome.permissions.onAdded.removeListener(refresh);
+      chrome.permissions.onRemoved.removeListener(refresh);
+    };
   }, []);
+
+  const allowSites = async () => {
+    try {
+      // Called straight from the click, before any await, so the browser counts it as the user's.
+      const granted = await chrome.permissions.request({ origins: siteOrigins() });
+      setSiteAccess(granted);
+      if (granted) setApi(await ping(profile.apiBaseUrl));
+    } catch (error) {
+      setStatus({ kind: 'error', text: `Could not ask for access: ${error instanceof Error ? error.message : String(error)}` });
+    }
+  };
 
   // Preview the theme as soon as it is picked; it is stored with Save like the rest.
   useEffect(() => {
@@ -43,15 +76,17 @@ export function App() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    let origin: string;
+    let api: URL;
     try {
-      origin = `${new URL(profile.apiBaseUrl).origin}/*`;
+      api = new URL(profile.apiBaseUrl);
     } catch {
       setStatus({ kind: 'error', text: 'Enter a full API address, like http://localhost:3000' });
       return;
     }
-    // localhost:3000 is granted at install; any other API address needs the user's consent.
-    if (origin !== 'http://localhost:3000/*' && !(await chrome.permissions.request({ origins: [origin] }))) {
+    // localhost:3000 is in the manifest; any other API address needs the user's consent. The
+    // pattern leaves out the port: Firefox never matches a pattern that has one.
+    const pattern = `${api.protocol}//${api.hostname}/*`;
+    if (api.origin !== 'http://localhost:3000' && !(await chrome.permissions.request({ origins: [pattern] }))) {
       setStatus({ kind: 'error', text: 'Not saved: the browser needs access to that address' });
       return;
     }
@@ -71,6 +106,17 @@ export function App() {
         </a>{' '}
         rechecked when the rules change.
       </p>
+      {!siteAccess && (
+        <div className="access" role="alert">
+          <p>
+            The browser hasn’t given Visa Planner access to LinkedIn, StepStone and the API on localhost, so no badge can
+            appear on job ads.
+          </p>
+          <button type="button" onClick={() => void allowSites()}>
+            Allow access
+          </button>
+        </div>
+      )}
       <form onSubmit={onSubmit}>
         <fieldset>
           <legend>Your background</legend>
@@ -129,7 +175,7 @@ export function App() {
             {API_TEXT[api]}
             {api === 'down' && (
               <span>
-                . Start it with <code>pnpm --filter @visa-planner/api start:dev</code>
+                . Start it from the repository folder with <code>docker compose --profile api up -d --build</code>
               </span>
             )}
           </p>

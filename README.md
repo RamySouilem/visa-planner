@@ -118,8 +118,8 @@ or use Firefox Developer Edition with `xpinstall.signatures.required` set to `fa
 `about:config`.
 
 If no badge appears, Firefox may not have granted the site access. Open `about:addons`, choose
-Visa Planner, then **Permissions**, and turn on access to `localhost:3000`, `www.linkedin.com` and
-`www.stepstone.de`.
+Visa Planner, then **Permissions**, and turn on access to `localhost`, `www.linkedin.com` and
+`www.stepstone.de`. Settings also warns when this access is missing and offers to allow it.
 
 To publish a release, set the version in `apps/extension/public/manifest.json` and
 `apps/extension/package.json`, add a section for it to the

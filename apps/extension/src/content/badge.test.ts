@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountBadge } from './badge';
-import { toBadgeView } from './view';
+import { outsideGermanyView, toBadgeView, UNREADABLE_VIEW } from './view';
 import { DEFAULT_PROFILE, type CheckResult, type RouteResult } from '../shared/types';
 
 const result: CheckResult = {
@@ -207,6 +207,20 @@ describe('mountBadge', () => {
     expect(root.querySelector('.panel')!.textContent).not.toContain('§');
     (Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Edit') as HTMLButtonElement).click();
     expect(opened).toBe(true);
+    badge.remove();
+  });
+
+  it('says why there is no check for an ad outside Germany or one it cannot read', () => {
+    const badge = mountBadge(noop);
+    const root = badge.host.shadowRoot!;
+    badge.update(outsideGermanyView('Lithuania'));
+    expect(root.querySelector('button.badge')!.textContent).toBe('Germany only for now');
+    expect(root.querySelector('header')!.textContent).toBe('This job is in Lithuania');
+    expect(root.querySelector('.panel')!.textContent).toContain('German visas, tax and rent only');
+    expect(root.querySelector('.panel')!.textContent).not.toContain('Save job');
+    badge.update(UNREADABLE_VIEW);
+    expect(root.querySelector('button.badge')!.textContent).toBe('Can’t read this job ad');
+    expect(root.querySelector('.panel')!.textContent).toContain('Reload the page');
     badge.remove();
   });
 
