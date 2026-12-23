@@ -402,7 +402,7 @@ function renderPanel(
       item.append(link);
       list.append(item);
     }
-    nodes.push(section(el('h3', 'Official sources'), list));
+    nodes.push(section(el('h3', 'Sources'), list));
   }
 
   if (view.profile) {

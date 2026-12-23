@@ -124,7 +124,7 @@ developer mode and choose **Load unpacked**. Firefox steps are in the
 | --- | --- |
 | `GET /health` | Liveness check |
 | `GET /health/ready` | Readiness check: answers 503 when PostgreSQL is unreachable |
-| `GET /v1/sources` | Official sources the app cites |
+| `GET /v1/sources` | Sources the app cites |
 | `GET /v1/thresholds?country=DE&code=DE_BLUE_CARD_STANDARD&on=2026-06-01` | Thresholds in force on a date, each with amount, legal basis, validity window and source |
 | `POST /v1/net-pay` | Annual and monthly net pay for 2026 (tax class I) with every rate, ceiling and legal basis used. For 2027 wages, a labelled estimate on the 2026 tax rules until the 2027 changes are final |
 | `GET /v1/rent?location=München, Bayern` | Asking rent per m² for the city (national average if unknown) with 1-room and 2-room estimates and the source |
@@ -146,8 +146,8 @@ curl -s localhost:3000/v1/eligibility -H 'content-type: application/json' -d '{
 ## Data sources
 
 Rules and thresholds come from official German sources (Federal Gazette, gesetze-im-internet.de,
-BMF, Federal Employment Agency), each stored with its valid-from date. Rents are asking rents from
-the GREIX index of the Kiel Institute, a research institute. See
+BMF, Federal Employment Agency), each stored with its valid-from date. Most city rents are asking
+rents from the GREIX index of the Kiel Institute, a research institute. See
 [docs/data-sources.md](docs/data-sources.md).
 
 ## Screenshots

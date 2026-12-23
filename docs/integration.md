@@ -73,8 +73,9 @@ That isn't built. Changing it would also change the security model, so it needs 
   €3,340.88), while `/v1/thresholds` and `/v1/rent` give **decimal strings in euros** (`"50700.00"`).
 - **Dates.** `YYYY-MM-DD`, in UTC. `on` is optional and defaults to today. It picks the
   thresholds and rates in force on that date.
-- **Sources.** Every answer carries the legal basis and an official source URL for each number it
-  used. Show them, or at least link to them, next to the result.
+- **Sources.** Every answer carries a source URL for each number it used, and the legal basis
+  where there is one. Rules and thresholds come from official sources; most city rents come from
+  GREIX, a research institute's index. Show them, or at least link to them, next to the result.
 - **Disclaimer.** `/v1/eligibility` and `/v1/net-pay` return a `disclaimer` string. Show it
   wherever you show the result.
 
@@ -343,7 +344,7 @@ alpha-2 (`DE`) and `code` is, for example, `DE_BLUE_CARD_STANDARD`, `DE_BLUE_CAR
 
 ### `GET /v1/sources`
 
-Every official source the API cites: `[{ "key", "url", "publisher", "title", "kind", "language" }]`,
+Every source the API cites: `[{ "key", "url", "publisher", "title", "kind", "language" }]`,
 where `kind` is `LAW`, `NOTICE`, `GUIDANCE` or `STATISTIC`.
 
 ### Saved jobs and alerts
