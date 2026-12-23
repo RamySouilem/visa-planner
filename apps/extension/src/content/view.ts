@@ -26,6 +26,8 @@ export interface BadgeView {
   notes: string[];
   sources: { label: string; url: string }[];
   needsSalary: boolean;
+  /** The result can be saved: the ad has a salary and the routes were checked. */
+  saveable: boolean;
   /** What the check assumed about the user, e.g. "University degree, 3 years of work, age 30". */
   profile: string | null;
   disclaimer: string | null;
@@ -72,6 +74,7 @@ const EMPTY: BadgeView = {
   notes: [],
   sources: [],
   needsSalary: false,
+  saveable: false,
   profile: null,
   disclaimer: null,
 };
@@ -140,6 +143,7 @@ export function toBadgeView(result: CheckResponse): BadgeView {
     sources: Array.from(sources, ([url, label]) => ({ url, label })),
     profile: describeProfile(result.profile),
     disclaimer: result.eligibility?.disclaimer ?? null,
+    saveable: result.salaryUsedEur !== null && result.eligibility !== null,
   };
 
   if (result.salaryUsedEur === null) {

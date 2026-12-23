@@ -88,7 +88,7 @@ describe('toBadgeView', () => {
 });
 
 describe('mountBadge', () => {
-  const noop = { onSalary: () => {}, onOpenSettings: () => {} };
+  const noop = { onSalary: () => {}, onOpenSettings: () => {}, onSave: () => {}, onOpenSaved: () => {} };
 
   it('renders in a shadow root, opens the panel and drops non-https links', () => {
     const badge = mountBadge(noop);
@@ -144,6 +144,34 @@ describe('mountBadge', () => {
     (root.querySelector('input') as HTMLInputElement).value = '51000';
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
     expect(typed).toBe(51_000);
+    badge.remove();
+  });
+
+  it('saves the job and keeps the saved state across a recheck', () => {
+    let saves = 0;
+    let opened = false;
+    const badge = mountBadge({ ...noop, onSave: () => saves++, onOpenSaved: () => (opened = true) });
+    badge.update(toBadgeView(result));
+    const root = badge.host.shadowRoot!;
+    const find = (text: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text) as HTMLButtonElement;
+    find('Save job').click();
+    expect(saves).toBe(1);
+    badge.setSave({ kind: 'saving' });
+    expect(find('Saving…').disabled).toBe(true);
+    badge.setSave({ kind: 'saved' });
+    badge.update(toBadgeView(result));
+    expect(root.querySelector('.saved-mark')!.textContent).toBe('✓ Saved');
+    find('Saved jobs').click();
+    expect(opened).toBe(true);
+    badge.setSave({ kind: 'error', message: 'Not saved: No answer from http://localhost:3000' });
+    expect(find('Try again')).toBeTruthy();
+    badge.remove();
+  });
+
+  it('offers no save without a salary', () => {
+    const badge = mountBadge(noop);
+    badge.update(toBadgeView({ ...result, salaryUsedEur: null, eligibility: null, netPay: null }));
+    expect(Array.from(badge.host.shadowRoot!.querySelectorAll('button')).some((b) => b.textContent === 'Save job')).toBe(false);
     badge.remove();
   });
 });

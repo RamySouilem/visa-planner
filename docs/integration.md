@@ -277,6 +277,36 @@ alpha-2 (`DE`) and `code` is, for example, `DE_BLUE_CARD_STANDARD`, `DE_BLUE_CAR
 Every official source the API cites: `[{ "key", "url", "publisher", "title", "kind", "language" }]`,
 where `kind` is `LAW`, `NOTICE`, `GUIDANCE` or `STATISTIC`.
 
+### Saved jobs and alerts
+
+These routes keep a list of jobs per browser and recheck them when the rules change. Each request
+needs an `X-Client-Key` header: 32 random bytes in base64url (43 characters), made once by the
+client and kept secret, like a password. The API stores only its SHA-256. Without a valid key the
+answer is 401; another key sees nothing.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /v1/saved-jobs` | `{ url, site, title, location?, annualSalaryEur, isco08Code?, profile }` | 201, the saved job. `url` must be https; `site` is `linkedin` or `stepstone`; saving the same `url` again updates it. 409 above 200 jobs |
+| `GET /v1/saved-jobs[?url=]` | | `{ evaluatedOn, jobs, thresholds: { inForce, upcoming } }` |
+| `GET /v1/saved-jobs/:id` | | One saved job, 404 if it is not yours |
+| `DELETE /v1/saved-jobs/:id` | | 204 |
+| `PUT /v1/saved-jobs/profile` | `{ profile }` | 202 `{ queued }`: stores the new background on every job and queues a recheck of each. 503 if Redis is unreachable |
+| `GET /v1/alerts[?unread=true]` | | The latest 50 alerts, newest first: `{ id, createdAt, readAt, changes, job }` |
+| `POST /v1/alerts/read` | `{ ids? }` | `{ updated }`; all unread alerts when `ids` is left out |
+
+`profile` is `{ qualification, degreeWithinLastThreeYears, experienceYearsInLastFive,
+itExperienceYearsInLastSeven, age, hasChildren }`, as in `/v1/eligibility` and `/v1/net-pay`.
+A saved job has `latest` and `history` (up to 20 checks, oldest first), each
+`{ checkedAt, trigger, summary }` where `trigger` is `SAVED`, `RULES_CHANGED` or
+`PROFILE_CHANGED` and `summary` is `{ evaluatedOn, routes, best, monthlyNetCents,
+netPayProvisional, thresholds }`. `sourcesUnderReview` lists official pages behind the result
+that the watcher saw change and nobody has reviewed yet. An alert's `changes` are
+`{ kind, code, before, after, message }` with `kind` one of `BEST_ROUTE`, `ROUTE_STATUS`,
+`THRESHOLD` and `NET_PAY`; show `message`.
+
+Alerts are raised by the queue worker (`pnpm --filter @visa-planner/api start:worker`), not by
+the API process: without it, saved jobs work but are never rechecked.
+
 ## 5. Errors and limits
 
 Errors use the NestJS shape: `{ "statusCode": 400, "error": "Bad Request", "message": ... }`.
@@ -285,6 +315,7 @@ Errors use the NestJS shape: `{ "statusCode": 400, "error": "Bad Request", "mess
 | Status | When | What to do |
 | --- | --- | --- |
 | 400 | Invalid or unknown field, bad date format, missing `location` | Fix the request. Show `message` in development, not to end users |
+| 401 | Saved-jobs or alerts route without a valid `X-Client-Key` | Send the client's key |
 | 404 | `/v1/rent` with no rent data loaded | Run the seed |
 | 422 | No sourced values in force on `on` (eligibility before 2026), or net pay outside 2026–2027 | Use another date, or show "not available for that date" |
 | 429 | More than `RATE_LIMIT_PER_MINUTE` `/v1` requests a minute from one IP (120 by default) | Wait `Retry-After` seconds (60). Cache answers |

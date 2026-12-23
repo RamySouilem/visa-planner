@@ -49,3 +49,4 @@ button:hover { filter: brightness(1.08); }
 .theme input:checked + .swatch { outline: 2px solid var(--ring); outline-offset: 1px; }
 .theme input:focus-visible + .swatch { outline: 2px solid var(--ring); outline-offset: 3px; }
 .theme input:checked ~ .name { color: var(--text); font-weight: 600; }
+.saved-link { color: var(--accent); font-weight: 600; text-underline-offset: 2px; }

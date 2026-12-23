@@ -54,9 +54,19 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
-      # Throwaway CI database, not a secret.
+      # Throwaway CI database and Redis, not secrets.
       DATABASE_URL: postgresql://visa:visa@localhost:5432/visa_planner
+      REDIS_URL: redis://localhost:6379
     defaults:
       run:
         working-directory: apps/api
