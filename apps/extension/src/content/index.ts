@@ -11,10 +11,16 @@ import { extractLinkedInJob } from './linkedin';
 import { detectJobSite, PAGE_SELECTORS, type JobSite } from './sites';
 import { countryName } from '../shared/country';
 import { loadBrandFont } from './font';
-import { LOADING_VIEW, outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './view';
+import { loadingView, outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './view';
 
 /** How long a job page may take to render its details before the badge says it can't read them. */
 const UNREADABLE_AFTER_MS = 8_000;
+
+/**
+ * A recheck that answers within this time just swaps the result in: under 0.1 s a change feels
+ * instant, so dimming the old result first would only flicker. A slower one dims it until then.
+ */
+const BUSY_AFTER_MS = 100;
 
 /** LinkedIn's messaging bar sits along the bottom right of every page, so the badge sits above it. */
 const BOTTOM_PX: Record<JobSite, number> = { linkedin: 64, stepstone: 16 };
@@ -31,6 +37,8 @@ let latestCheck = 0;
 
 async function check(job: JobInfo, overrides: Overrides = {}) {
   const id = ++latestCheck;
+  // A recheck of the ad on screen (new salary, category or profile) keeps its result in view.
+  const recheck = lastResult !== null && current?.job === job;
   current = { job, overrides };
   const { salaryOverrideEur, iscoOverride } = overrides;
   const request: CheckRequest = {
@@ -39,13 +47,16 @@ async function check(job: JobInfo, overrides: Overrides = {}) {
     ...(salaryOverrideEur ? { salaryOverrideEur } : {}),
     ...(iscoOverride !== undefined ? { iscoOverride } : {}),
   };
-  badge?.update(LOADING_VIEW);
+  let busy: ReturnType<typeof setTimeout> | undefined;
+  if (recheck) busy = setTimeout(() => id === latestCheck && badge?.setBusy(), BUSY_AFTER_MS);
+  else badge?.update(loadingView({ location: job.location, hasSalary: Boolean(job.salary || salaryOverrideEur) }));
   let response: CheckResponse;
   try {
     response = (await chrome.runtime.sendMessage(request)) as CheckResponse;
   } catch (error) {
     response = { ok: false, error: String(error) };
   }
+  clearTimeout(busy);
   if (id !== latestCheck) return;
   lastResult = response.ok ? response : null;
   badge?.update(toBadgeView(response));
@@ -74,10 +85,11 @@ async function save() {
     return;
   }
   const id = latestCheck;
-  badge?.setSave({ kind: 'saving' });
+  // Optimistic: saving almost never fails, so it shows as saved at once and is taken back if not.
+  badge?.setSave({ kind: 'saved' });
   const res = await sendSave({ type: 'visa-planner/save-job', input });
   if (id !== latestCheck) return;
-  badge?.setSave(res.ok ? { kind: 'saved' } : { kind: 'error', message: `Not saved: ${res.error}` });
+  if (!res.ok) badge?.setSave({ kind: 'error', message: `Not saved: ${res.error}` });
 }
 
 /** Drops the result of the ad that was on screen, so late answers and Save ignore it. */

@@ -25,7 +25,7 @@ asks the local API and shows a badge with a panel. It holds no rules or numbers 
    `chrome.storage.local`; there is no account.
 
 On first install, Settings opens so checks use your background. It also has the theme (System,
-Light, Dark, Dim, High contrast) and the API address (`http://localhost:3000` by default).
+Light, Dark, Dim, High contrast) and, folded under API, the API address (`http://localhost:3000` by default).
 
 ## Build and test
 

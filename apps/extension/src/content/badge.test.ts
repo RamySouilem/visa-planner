@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mountBadge } from './badge';
-import { LOADING_VIEW, outsideGermanyView, toBadgeView, UNREADABLE_VIEW } from './view';
+import { LOADING_VIEW, loadingView, outsideGermanyView, toBadgeView, UNREADABLE_VIEW } from './view';
 import { DEFAULT_PROFILE, type CheckResult, type RouteResult, type TypicalPayResponse } from '../shared/types';
 
 const result: CheckResult = {
@@ -111,6 +111,7 @@ describe('toBadgeView', () => {
     const view = toBadgeView(short);
     expect(view.salary).toMatchObject({
       summary: '€2,400 short of the Blue Card',
+      progress: '95% there',
       tone: 'amber',
       salaryEur: 48_300,
     });
@@ -123,7 +124,7 @@ describe('toBadgeView', () => {
   it('says so when every threshold is met', () => {
     const salary = { ...short.eligibility!.salary!, next: null, milestones: [milestone('DE_BLUE_CARD_STANDARD', 'EU Blue Card', 5_070_000, 6_000_000)] };
     const view = toBadgeView({ ...short, eligibility: { ...short.eligibility!, salary } });
-    expect(view.salary).toMatchObject({ summary: 'Above every threshold', tone: 'green' });
+    expect(view.salary).toMatchObject({ summary: 'Above every threshold', progress: null, tone: 'green' });
   });
 
   it('leaves the salary chart out when the API sends no thresholds', () => {
@@ -319,6 +320,28 @@ describe('mountBadge', () => {
       badge.remove();
     });
 
+    it('accepts the usual ways of writing a salary and shows it before the recheck answers', () => {
+      const typed: (number | null)[] = [];
+      const badge = mountBadge({ ...noop, onSalary: (value) => typed.push(value) });
+      badge.update(toBadgeView(fromDescription));
+      const root = badge.host.shadowRoot!;
+      root.querySelector<HTMLButtonElement>('[aria-label="Edit salary"]')!.click();
+      const input = root.querySelector<HTMLInputElement>('.salary-edit input')!;
+      const submit = () => root.querySelector<HTMLFormElement>('.salary-edit')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      input.value = 'lots';
+      submit();
+      expect(typed).toEqual([]);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      input.value = '€58.000';
+      input.dispatchEvent(new Event('input'));
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
+      submit();
+      expect(typed).toEqual([58_000]);
+      expect(root.querySelector('.salary-used')!.textContent).toContain('€58,000 / yr');
+      expect(root.querySelector('.salary-used')!.textContent).toContain('Yours');
+      badge.remove();
+    });
+
     it('offers the ad’s figure back after the user typed one', () => {
       const typed: (number | null)[] = [];
       const badge = mountBadge({ ...noop, onSalary: (value) => typed.push(value) });
@@ -351,7 +374,7 @@ describe('mountBadge', () => {
     const badge = mountBadge(noop);
     badge.update(toBadgeView(short));
     const root = badge.host.shadowRoot!;
-    expect(root.querySelector('.gap')!.textContent).toBe('€2,400 short of the Blue Card');
+    expect(root.querySelector('.gap')!.textContent).toBe('€2,400 short of the Blue Card, 95% there');
     expect(root.querySelectorAll('.scale-tick')).toHaveLength(2);
     expect(root.querySelectorAll('.scale-tick[data-met]')).toHaveLength(1);
     expect(root.querySelector('.scale-value')!.textContent).toBe('€48.3k');
@@ -445,8 +468,6 @@ describe('mountBadge', () => {
     const find = (text: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text) as HTMLButtonElement;
     find('Save').click();
     expect(saves).toBe(1);
-    badge.setSave({ kind: 'saving' });
-    expect(find('Saving…').getAttribute('aria-disabled')).toBe('true');
     badge.setSave({ kind: 'saved' });
     badge.update(toBadgeView(result));
     expect(root.querySelector('.saved-mark')!.textContent).toBe('Saved, alerts on');
@@ -507,6 +528,37 @@ describe('badge accessibility', () => {
     badge.remove();
   });
 
+  it('shows the shape of the result and the lookups running while the first check runs', () => {
+    const badge = mountBadge(noop);
+    badge.update(loadingView({ location: 'Munich', hasSalary: true }));
+    const root = open(badge);
+    expect(root.querySelectorAll('.bone').length).toBeGreaterThan(0);
+    expect(Array.from(root.querySelectorAll('.work li'), (li) => li.textContent)).toEqual(['Visa routes and salary thresholds', 'Net pay after tax', 'Rent in Munich']);
+    expect(loadingView({ location: null, hasSalary: false }).loading).toEqual(['Typical pay', 'Rent']);
+    badge.remove();
+  });
+
+  it('keeps the last result on screen, dimmed, while a recheck runs', () => {
+    const badge = mountBadge(noop);
+    badge.update(toBadgeView(short));
+    const root = open(badge);
+    badge.setBusy();
+    expect(root.querySelector('.panel')!.getAttribute('aria-busy')).toBe('true');
+    expect(root.querySelector('.gap')).not.toBeNull();
+    badge.update(toBadgeView(short));
+    expect(root.querySelector('.panel')!.hasAttribute('aria-busy')).toBe(false);
+    badge.remove();
+  });
+
+  it('folds the sources away under a count', () => {
+    const badge = mountBadge(noop);
+    badge.update(toBadgeView(result));
+    const sources = open(badge).querySelector<HTMLDetailsElement>('details.sources')!;
+    expect(sources.open).toBe(false);
+    expect(sources.querySelector('summary')!.textContent).toMatch(/^Sources \(\d+\)$/);
+    badge.remove();
+  });
+
   it('parks focus on the panel title while a recheck runs, then returns it to the control', () => {
     const badge = mountBadge(noop);
     badge.update(toBadgeView(result));
@@ -519,14 +571,12 @@ describe('badge accessibility', () => {
     badge.remove();
   });
 
-  it('keeps focus on the save button while it saves and moves it to Saved jobs after', () => {
+  it('moves focus from the save button to Saved jobs once saved', () => {
     const badge = mountBadge(noop);
     badge.update(toBadgeView(result));
     const root = open(badge);
     const find = (text: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === text) as HTMLButtonElement;
     find('Save').focus();
-    badge.setSave({ kind: 'saving' });
-    expect(root.activeElement).toBe(find('Saving…'));
     badge.setSave({ kind: 'saved' });
     expect(root.activeElement).toBe(find('Saved jobs'));
     badge.remove();

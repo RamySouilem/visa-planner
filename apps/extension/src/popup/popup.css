@@ -58,3 +58,11 @@ button:hover { filter: brightness(1.08); }
 .logo .mark { flex: none; color: var(--text); }
 .saved-link { display: inline-flex; align-items: center; gap: 6px; }
 .icon { flex: none; }
+.field input[type="text"] { height: 28px; padding: 0 8px; border: 1px solid var(--field); border-radius: 6px; background: var(--surface); }
+.stack input[type="text"] { width: 100%; margin-top: 4px; }
+.advanced { margin: 16px 0 0; }
+.advanced summary { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.advanced summary:hover { color: var(--text); }
+.api-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.api-dot[data-state="up"] { background: var(--green); }
+.api-dot[data-state="down"] { background: var(--red); }

@@ -1,6 +1,7 @@
 import { FONT_FAMILY, MARK_SVG } from '../shared/brand';
 import { CHART_CSS, salaryScale, segmentedBar } from '../shared/charts';
 import { iconSvg } from '../shared/icons';
+import { parseSalary } from '../shared/parse';
 import { THEME_CSS, type Theme } from '../shared/theme';
 import { LOADING_VIEW, type BadgeView, type SalaryUsedView, type SalaryView } from './view';
 
@@ -50,7 +51,24 @@ const STYLE = `
   }
   @starting-style { .panel { opacity: 0; translate: 0 6px; } }
   .panel[hidden] { display: none; }
-  @media (prefers-reduced-motion: reduce) { .badge, .panel, .chevron { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .badge, .panel, .chevron, .panel > section { transition: none; } }
+
+  /* Skeleton while the first check runs: the shape of the result, so it doesn't jump in. */
+  .bone { height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 18%, transparent); }
+  .bone + .bone { margin-top: 8px; }
+  .bone.tall { height: 18px; }
+  .work { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
+  .work li { display: flex; align-items: center; gap: 8px; }
+  .work .dot { --tone: var(--muted); }
+  /* A recheck keeps the last result on screen, dimmed, until the new one arrives. */
+  .panel > section { transition: opacity 120ms linear; }
+  .panel[aria-busy="true"] > section:not(.keep) { opacity: .5; }
+  @media (prefers-reduced-motion: no-preference) {
+    .bone, .work .dot, [data-busy] .badge .dot { animation: pulse 1.2s ease-in-out infinite; }
+    .work li:nth-child(2) .dot { animation-delay: .2s; }
+    .work li:nth-child(3) .dot { animation-delay: .4s; }
+  }
+  @keyframes pulse { 50% { opacity: .4; } }
 
   .head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px 12px 16px; }
   .head + section { border-top: 1px solid var(--line); }
@@ -118,6 +136,10 @@ const STYLE = `
 
   .gap { display: flex; gap: 8px; align-items: baseline; font-weight: 600; }
   .gap .dot { translate: 0 -1px; }
+  .gap .progress { margin-left: auto; font-weight: 400; white-space: nowrap; }
+  .sources { margin: 0 -8px; }
+  .sources summary { padding: 4px 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .sources .list { margin: 4px 8px 0; }
   .more { margin: 0 -8px; }
   .more summary { font-size: 12px; color: var(--muted); padding: 4px 8px; }
   .more .thresholds { margin: 0 8px; width: calc(100% - 16px); }
@@ -137,7 +159,6 @@ const STYLE = `
   select:focus-visible { outline-offset: 0; border-color: var(--ring); }
   .save { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .save .primary { display: inline-flex; align-items: center; gap: 6px; }
-  .save .primary[aria-disabled="true"] { opacity: .6; cursor: default; filter: none; }
   .saved-mark { color: var(--green); font-weight: 600; }
   .save .link, .save .primary { flex: none; white-space: nowrap; }
   .suggestion-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 10px; }
@@ -164,13 +185,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string | null,
 /** Whether the ad on screen is in the user's saved jobs. */
 export type SaveState =
   | { kind: 'idle' }
-  | { kind: 'saving' }
   | { kind: 'saved' }
   | { kind: 'error'; message: string };
 
 export interface BadgeHandle {
   host: HTMLElement;
   update(view: BadgeView): void;
+  /** Dims the result on screen while a recheck runs; the next update clears it. */
+  setBusy(): void;
   setSave(state: SaveState): void;
   setTheme(theme: Theme): void;
   remove(): void;
@@ -275,7 +297,14 @@ export function mountBadge(actions: BadgeActions, doc: Document = document, opti
   };
   setSave(saveState);
 
+  const setBusy = () => {
+    wrap.dataset.busy = '';
+    panel.setAttribute('aria-busy', 'true');
+  };
+
   const update = (view: BadgeView) => {
+    delete wrap.dataset.busy;
+    panel.removeAttribute('aria-busy');
     wrap.dataset.tone = view.tone;
     const dot = el('span', null, 'dot');
     const mark = el('span');
@@ -295,7 +324,7 @@ export function mountBadge(actions: BadgeActions, doc: Document = document, opti
   root.append(style, wrap);
   doc.body.append(host);
   update(LOADING_VIEW);
-  return { host, update, setSave, setTheme: (theme) => (wrap.dataset.theme = theme), remove: () => host.remove() };
+  return { host, update, setBusy, setSave, setTheme: (theme) => (wrap.dataset.theme = theme), remove: () => host.remove() };
 }
 
 function renderPanel(
@@ -327,6 +356,7 @@ function renderPanel(
   header.append(title, close);
   const nodes: Node[] = [header];
 
+  if (view.loading) nodes.push(loadingSection(view.loading));
   if (view.message) nodes.push(section(el('p', view.message)));
   if (view.error) nodes.push(section(el('p', view.error, 'error'), settingsButton('Settings', actions)));
 
@@ -402,7 +432,14 @@ function renderPanel(
       item.append(link);
       list.append(item);
     }
-    nodes.push(section(el('h3', 'Sources'), list));
+    // Folded: every figure is cited, but few readers open the citations.
+    const details = el('details', null, 'sources');
+    details.dataset.key = 'sources';
+    const summary = focusKey(el('summary'), 'sources');
+    summary.innerHTML = CHEVRON_ICON; // static markup, no page or API text
+    summary.append(el('span', `Sources (${safeSources.length})`));
+    details.append(summary, list);
+    nodes.push(section(details));
   }
 
   if (view.profile) {
@@ -464,9 +501,7 @@ function salaryUsedRow(used: SalaryUsedView, actions: BadgeActions): HTMLElement
     const form = el('form', null, 'salary-edit');
     form.setAttribute('aria-label', 'Edit salary');
     const input = focusKey(el('input'), 'salary-edit');
-    input.type = 'number';
-    input.min = '1';
-    input.inputMode = 'numeric';
+    acceptSalaryText(input);
     input.value = String(used.annualEur);
     input.setAttribute('aria-label', 'Annual gross salary in euros');
     const submit = focusKey(el('button', 'Check', 'primary'), 'salary-edit');
@@ -485,10 +520,13 @@ function salaryUsedRow(used: SalaryUsedView, actions: BadgeActions): HTMLElement
     });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const value = Number(input.value);
-      if (!Number.isFinite(value) || value <= 0) return;
-      if (value === used.annualEur) show(true);
-      else actions.onSalary(value);
+      const value = readSalary(input);
+      if (value === null) return;
+      if (value === used.annualEur) return show(true);
+      // Shown at once as the figure in use; the result catches up when the recheck answers.
+      used = { annualEur: value, amount: `${euro.format(value)} / yr`, source: 'Yours', range: null, ad: null };
+      show(true);
+      actions.onSalary(value);
     });
     form.append(input, submit, cancel);
     row.replaceChildren(form);
@@ -503,6 +541,7 @@ function salarySection(salary: SalaryView, used: HTMLElement | null): HTMLElemen
   const gap = el('p', null, 'gap');
   gap.dataset.tone = salary.tone;
   gap.append(el('span', null, 'dot'), el('span', salary.summary));
+  if (salary.progress) gap.append(el('span', ', ', 'sr-only'), el('span', salary.progress, 'muted small progress'));
   // The scale shows each amount once; the names and gaps fold away under it.
   const table = el('table', null, 'thresholds');
   for (const row of salary.rows) {
@@ -544,9 +583,7 @@ function renderSalaryForm(view: BadgeView, actions: BadgeActions, announce: (tex
   const suggestion = view.salarySuggestion;
   const form = el('form');
   const input = el('input');
-  input.type = 'number';
-  input.min = '1';
-  input.inputMode = 'numeric';
+  acceptSalaryText(input);
   input.placeholder = suggestion ? `${suggestion.amount} typical` : 'e.g. 60000';
   input.setAttribute('aria-label', 'Annual gross salary in euros');
   const submit = el('button', 'Check', 'primary');
@@ -554,8 +591,8 @@ function renderSalaryForm(view: BadgeView, actions: BadgeActions, announce: (tex
   form.append(input, submit);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const value = Number(input.value);
-    if (Number.isFinite(value) && value > 0) actions.onSalary(value);
+    const value = readSalary(input);
+    if (value !== null) actions.onSalary(value);
   });
   const node = section(el('p', 'Gross salary a year, in euros'), form);
   if (!suggestion) return node;
@@ -614,13 +651,59 @@ function renderSave(state: SaveState, actions: BadgeActions): Node[] {
   text.append(el('span', state.kind === 'error' ? state.message : 'Get an alert if a rule change affects this job'));
   const save = focusKey(el('button', null, 'primary with-icon'), 'save');
   save.innerHTML = iconSvg('bookmark'); // static markup from icons.ts
-  save.append(state.kind === 'saving' ? 'Saving…' : state.kind === 'error' ? 'Try again' : 'Save');
+  save.append(state.kind === 'error' ? 'Try again' : 'Save');
   save.type = 'button';
-  // aria-disabled rather than disabled: a disabled button drops keyboard focus while it saves.
-  if (state.kind === 'saving') save.setAttribute('aria-disabled', 'true');
-  save.addEventListener('click', () => state.kind !== 'saving' && actions.onSave());
+  save.addEventListener('click', () => actions.onSave());
   row.append(text, save);
   return [row];
+}
+
+const euro = new Intl.NumberFormat('en-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+
+/** A text field, so "60k", "60.000" and "€60,000" are all accepted; see parseSalary. */
+function acceptSalaryText(input: HTMLInputElement) {
+  input.type = 'text';
+  input.inputMode = 'decimal';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.addEventListener('input', () => {
+    input.setCustomValidity('');
+    input.removeAttribute('aria-invalid');
+  });
+}
+
+/** The salary typed, or null after telling the user, in the browser's own bubble, what works. */
+function readSalary(input: HTMLInputElement): number | null {
+  const value = parseSalary(input.value);
+  if (value !== null) return value;
+  input.setCustomValidity('Try 60000, 60.000 or 60k');
+  input.setAttribute('aria-invalid', 'true');
+  input.reportValidity?.();
+  return null;
+}
+
+/** Placeholder bars in the shape of the result, and the lookups running behind them. */
+function loadingSection(work: string[]): HTMLElement {
+  const bones = el('div');
+  bones.setAttribute('aria-hidden', 'true');
+  for (const width of ['tall:60%', '100%', '85%', '40%']) {
+    const [cls, w] = width.includes(':') ? width.split(':') as [string, string] : ['', width];
+    const bone = el('div', null, `bone ${cls}`.trim());
+    bone.style.width = w;
+    bones.append(bone);
+  }
+  const nodes: Node[] = [bones];
+  if (work.length > 0) {
+    const list = el('ul', null, 'work small muted');
+    list.setAttribute('aria-label', 'Looking up');
+    for (const item of work) {
+      const li = el('li');
+      li.append(el('span', null, 'dot'), el('span', item));
+      list.append(li);
+    }
+    nodes.push(list);
+  }
+  return section(...nodes);
 }
 
 function settingsButton(text: string, actions: BadgeActions): HTMLButtonElement {

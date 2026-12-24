@@ -8,7 +8,7 @@ import axe from 'axe-core';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { mountBadge } from './content/badge';
-import { outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './content/view';
+import { loadingView, outsideGermanyView, toBadgeView, UNREADABLE_VIEW, type BadgeView } from './content/view';
 import { App } from './popup/App';
 import { SavedApp } from './saved/SavedApp';
 import type { SavedJob, SavedJobsResponse } from './shared/saved';
@@ -79,6 +79,7 @@ describe('accessibility (axe)', () => {
     ['an API error', toBadgeView({ ok: false, error: 'No answer' })],
     ['an ad outside Germany', outsideGermanyView('France')],
     ['an unreadable ad', UNREADABLE_VIEW],
+    ['a check in progress', loadingView({ location: 'Munich', hasSalary: true })],
   ];
 
   it.each(views)('the badge panel for %s has no violations', async (_name, view) => {
@@ -117,6 +118,8 @@ describe('accessibility (axe)', () => {
       vi.stubGlobal('fetch', async () => new Response('{}'));
       const root = await render(App);
       expect(document.querySelector('h1')!.textContent).toBe('Visa Planner');
+      expect(document.querySelector('form')).not.toBeNull();
+      document.querySelectorAll('details').forEach((d) => (d.open = true));
       expect(await violations()).toEqual([]);
       root.unmount();
     });
@@ -137,6 +140,40 @@ describe('accessibility (axe)', () => {
       expect(document.querySelector('.job')).not.toBeNull();
       document.querySelectorAll('details').forEach((d) => (d.open = true));
       expect(await violations()).toEqual([]);
+      root.unmount();
+    });
+
+    it('Saved jobs while loading has no violations', async () => {
+      vi.stubGlobal('fetch', () => new Promise(() => {}));
+      const root = await render(SavedApp);
+      expect(document.querySelector('.skeleton')).not.toBeNull();
+      expect(await violations()).toEqual([]);
+      root.unmount();
+    });
+
+    it('Saved jobs removes a job at once and puts it back if the API refuses', async () => {
+      const check = { checkedAt: '2026-12-20T10:00:00Z', trigger: 'SAVED' as const, summary: { evaluatedOn: '2026-12-20', routes: [], best: null, monthlyNetCents: null, netPayProvisional: false, thresholds: [] } };
+      const job = {
+        id: '1', url: 'https://www.linkedin.com/jobs/view/1', site: 'linkedin', title: 'Dev', location: null, annualSalaryEur: 60_000, isco08Code: null,
+        profile: DEFAULT_PROFILE, savedAt: check.checkedAt, latest: check, history: [check], unreadAlerts: 0, sourcesUnderReview: [],
+      };
+      const data = { evaluatedOn: '2026-12-22', jobs: [job], thresholds: { inForce: [], upcoming: [] } };
+      let release: () => void = () => {};
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        if (init?.method === 'DELETE') {
+          await new Promise<void>((r) => (release = r));
+          return new Response('{}', { status: 500 });
+        }
+        return new Response(JSON.stringify(String(url).includes('alerts') ? [] : data), { headers: { 'content-type': 'application/json' } });
+      });
+      const root = await render(SavedApp);
+      const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.startsWith('Remove'))!;
+      await act(async () => button.click());
+      expect(document.querySelector('.job')).toBeNull();
+      await act(async () => release());
+      for (let i = 0; i < 5; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
+      expect(document.querySelector('.job')).not.toBeNull();
+      expect(document.querySelector('[role="status"].sr-only')!.textContent).toMatch(/^Dev not removed/);
       root.unmount();
     });
   });
