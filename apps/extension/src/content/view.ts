@@ -57,6 +57,8 @@ export interface BadgeView {
   /** What the check assumed about the user, e.g. "Degree · 3 yrs work · 3 yrs IT · age 30". */
   profile: string | null;
   disclaimer: string | null;
+  /** While a check runs: the lookups in progress. null once there is a result. */
+  loading: string[] | null;
 }
 
 export interface SalaryUsedView {
@@ -74,6 +76,8 @@ export interface SalaryUsedView {
 export interface SalaryView {
   /** e.g. "€2,400 a year short of the standard Blue Card threshold". */
   summary: string;
+  /** How far along to the next threshold, e.g. "95% there"; null when every one is met. */
+  progress: string | null;
   tone: BadgeTone;
   salaryEur: number;
   marks: ScaleMark[];
@@ -130,9 +134,22 @@ const EMPTY: BadgeView = {
   saveable: false,
   profile: null,
   disclaimer: null,
+  loading: null,
 };
 
-export const LOADING_VIEW: BadgeView = { ...EMPTY, label: 'Checking this job…', headline: 'Checking this job…' };
+export const LOADING_VIEW: BadgeView = { ...EMPTY, label: 'Checking this job…', headline: 'Checking this job…', loading: [] };
+
+/**
+ * The loading view for one ad, listing the lookups that are actually running, so the wait shows
+ * the work behind it. Nothing is slowed down to show it.
+ */
+export function loadingView(job: { location: string | null; hasSalary: boolean }): BadgeView {
+  const place = job.location ? ` in ${job.location}` : '';
+  const loading = job.hasSalary
+    ? ['Visa routes and salary thresholds', 'Net pay after tax', `Rent${place}`]
+    : [`Typical pay${place}`, `Rent${place}`];
+  return { ...LOADING_VIEW, loading };
+}
 
 /** Shown instead of a check when the ad names a country other than Germany. */
 export function outsideGermanyView(countryName: string): BadgeView {
@@ -170,8 +187,11 @@ function salaryView(result: CheckResult): SalaryView | null {
   const summary = next
     ? `${eurosFromCents(next.gapCents)} short of ${THRESHOLD_NAMES[next.code] ?? next.label}`
     : 'Above every threshold';
+  // Rounded down, so a salary just short never reads as 100%.
+  const progress = next && next.amountCents > 0 ? `${Math.floor((position.annualSalaryCents / next.amountCents) * 100)}% there` : null;
   return {
     summary,
+    progress,
     // Green when everything is met, amber when at least one is, red when none is.
     tone: next === null ? 'green' : metCount > 0 ? 'amber' : 'red',
     salaryEur: position.annualSalaryCents / 100,

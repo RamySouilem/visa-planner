@@ -41,23 +41,40 @@ export function SavedApp() {
     void reload();
   }, [reload]);
 
-  const markRead = async () => {
-    if (!api) return;
-    await api.markRead();
-    // Tells the service worker to refresh the count on the toolbar icon.
-    await chrome.storage.local.set({ alertsReadAt: Date.now() });
-    await reload();
+  // Optimistic: the list changes at once and the API catches up. If it refuses, the list is
+  // reloaded as the API has it and the notice says what did not happen.
+  const optimistic = async (change: (s: Extract<State, { kind: 'ready' }>) => State, call: () => Promise<unknown>, done: string, failed: string) => {
+    if (!api || state.kind !== 'ready') return;
+    setState(change(state));
     title.current?.focus();
-    setNotice('All changes marked as read');
+    setNotice(done);
+    try {
+      await call();
+    } catch (error) {
+      setNotice(`${failed}: ${error instanceof Error ? error.message : String(error)}`);
+      await reload();
+    }
   };
 
-  const remove = async (job: SavedJob) => {
-    if (!api) return;
-    await api.remove(job.id);
-    await reload();
-    title.current?.focus();
-    setNotice(`Removed ${job.title} from saved jobs`);
-  };
+  const markRead = () =>
+    optimistic(
+      (s) => ({ ...s, alerts: [], data: { ...s.data, jobs: s.data.jobs.map((j) => ({ ...j, unreadAlerts: 0 })) } }),
+      async () => {
+        await api?.markRead();
+        // Tells the service worker to refresh the count on the toolbar icon.
+        await chrome.storage.local.set({ alertsReadAt: Date.now() });
+      },
+      'All changes marked as read',
+      'Not marked as read',
+    );
+
+  const remove = (job: SavedJob) =>
+    optimistic(
+      (s) => ({ ...s, alerts: s.alerts.filter((a) => a.job.id !== job.id), data: { ...s.data, jobs: s.data.jobs.filter((j) => j.id !== job.id) } }),
+      () => api!.remove(job.id),
+      `Removed ${job.title} from saved jobs`,
+      `${job.title} not removed`,
+    );
 
   return (
     <main>
@@ -82,11 +99,7 @@ export function SavedApp() {
       <p className="sr-only" role="status">
         {notice}
       </p>
-      {state.kind === 'loading' && (
-        <p className="muted" role="status">
-          Loading…
-        </p>
-      )}
+      {state.kind === 'loading' && <Skeleton />}
       {state.kind === 'error' && (
         <section className="card">
           <p className="error" role="alert">
@@ -119,6 +132,30 @@ export function SavedApp() {
         </>
       )}
     </main>
+  );
+}
+
+/** Placeholder cards in the shape of saved jobs, while the list loads. */
+function Skeleton() {
+  return (
+    <div aria-busy="true">
+      <span className="sr-only" role="status">
+        Loading saved jobs
+      </span>
+      <ul className="jobs" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="card job skeleton">
+            <span className="bone tall" style={{ width: '45%' }} />
+            <span className="bone" style={{ width: '30%' }} />
+            <span className="bone-row">
+              <span className="bone" />
+              <span className="bone" />
+              <span className="bone" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

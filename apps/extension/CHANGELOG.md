@@ -4,6 +4,23 @@ Each release's section below becomes the notes of its GitHub Release. The
 [release workflow](../../.github/workflows/release-extension.yml) copies the section whose heading
 matches the tag's version.
 
+## Unreleased
+
+### Changed
+
+- While a job is checked, the panel shows the shape of the result and the lookups running
+  (visa routes, net pay, rent in the ad's city) instead of a blank panel.
+- Changing the salary, category or profile keeps the last result on screen. It dims only if the
+  new one takes longer than 0.1 s, and a typed salary shows at once.
+- Save shows as saved at once and says so if the API refuses. On Saved jobs, Remove and Mark all
+  read update the list at once and put it back if the API refuses.
+- The salary field accepts `60k`, `60.000`, `€60,000` and the like, and says what works when it
+  can't read a figure. The API address accepts `localhost:3000` without `http://`.
+- The salary line says how close it is to the next threshold, for example "95% there".
+- Sources fold under a count. In Settings, the API address folds away unless the API is down, and
+  "Degree earned in the last 3 years" only shows for a degree.
+- Saved jobs shows placeholder cards while it loads.
+
 ## 0.4.0
 
 Chrome: `visa-planner-extension-0.4.0.zip`. Firefox 128 or later:

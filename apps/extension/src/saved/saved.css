@@ -103,3 +103,12 @@ summary:hover { color: var(--text); }
 .logo { display: inline-flex; align-items: center; gap: 8px; }
 .logo .mark { flex: none; color: var(--text); }
 .brand-line { margin: 0 0 8px; font-size: 13px; font-weight: 700; }
+
+/* Skeleton cards while the list loads. */
+.skeleton { display: grid; gap: 10px; }
+.bone { display: block; height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.bone.tall { height: 16px; }
+.bone-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 6px; }
+.bone-row .bone { height: 18px; }
+@media (prefers-reduced-motion: no-preference) { .bone { animation: pulse 1.2s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: .4; } }
